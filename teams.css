@@ -1,0 +1,19 @@
+.team-dialog { border: 0; padding: 0; width: min(94vw, 600px); max-height: 90vh; color: var(--color-tone-1); background: var(--color-background); box-shadow: 0 8px 36px #0005; }
+.team-dialog::backdrop { background: #0009; }
+.team-dialog * { box-sizing: border-box; }
+.team-dialog header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--color-tone-4); }
+.team-dialog h2, .team-dialog h3 { margin: 0; font-size: 19px; }
+.team-dialog h3 { font-size: 16px; margin: 22px 0 10px; }
+.team-dialog main { padding: 0 20px 24px; }
+.team-dialog button, .team-dialog input { font: inherit; }
+.team-dialog button { border: 0; background: var(--darkendGreen); color: white; padding: 9px 12px; cursor: pointer; border-radius: 3px; }
+.team-dialog button.secondary { background: var(--color-tone-5); color: var(--color-tone-1); }
+.team-dialog .close { font-size: 24px; line-height: 1; padding: 3px 8px; }
+.team-dialog form { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+.team-dialog input { min-width: 0; flex: 1 1 150px; padding: 8px; border: 1px solid var(--color-tone-4); color: var(--color-tone-1); background: var(--color-background); }
+.team-dialog .status { padding: 10px 0; min-height: 2em; color: var(--color-tone-2); overflow-wrap: anywhere; }
+.team-dialog ul { padding: 0; list-style: none; }
+.team-dialog li { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--color-tone-5); overflow-wrap: anywhere; }
+.team-dialog table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+.team-dialog td, .team-dialog th { padding: 8px 4px; border-bottom: 1px solid var(--color-tone-5); overflow-wrap: anywhere; }
+.team-dialog .actions { display: flex; flex-wrap: wrap; gap: 8px; }

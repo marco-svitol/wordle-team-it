@@ -1,0 +1,54 @@
+name: API beta
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+        working-directory: api
+      - run: npm test
+        working-directory: api
+      - run: npm prune --omit=dev
+        working-directory: api
+      - name: Prepare Function package
+        run: |
+          mkdir -p api/package
+          cp api/host.json api/package.json api/package-lock.json api/package/
+          cp -R api/dist api/node_modules api/package/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: function-package
+          path: api/package/
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: beta
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: function-package
+          path: package
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_DEPLOY_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ vars.AZURE_FUNCTION_APP_NAME }}
+          package: package
+          remote-build: false

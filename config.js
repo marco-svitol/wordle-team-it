@@ -1,0 +1,8 @@
+window.TEAM_CONFIG = {
+  API_BASE_URL: "",
+  ENTRA_EXTERNAL_TENANT_ID: "",
+  ENTRA_AUTHORITY: "",
+  SPA_CLIENT_ID: "",
+  API_SCOPE: "",
+  SPA_REDIRECT_URI: ""
+};

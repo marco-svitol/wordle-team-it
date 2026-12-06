@@ -1,0 +1,127 @@
+import sql from "mssql";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import type { Player } from "./auth";
+import { withDatabase } from "./database";
+
+const calendar: { puzzleId(date: Date | number): string } = require("./calendar.js");
+export class TeamError extends Error {
+  constructor(public status: number, public code: string) { super(code); }
+}
+function identity(request: sql.Request, player: Player): sql.Request {
+  return request.input("tenant", sql.UniqueIdentifier, player.tenantId).input("object", sql.UniqueIdentifier, player.objectId);
+}
+function text(value: unknown, max: number): string {
+  if (typeof value !== "string" || !value.trim() || value.trim().length > max) throw new TeamError(400, "invalid_input");
+  return value.trim();
+}
+function teamId(value: string): string {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) throw new TeamError(400, "invalid_team");
+  return value;
+}
+const ensureProfile = `IF NOT EXISTS (SELECT 1 FROM dbo.Profiles WITH (UPDLOCK, HOLDLOCK) WHERE tenant_id=@tenant AND object_id=@object)
+  INSERT dbo.Profiles (tenant_id, object_id, nickname) VALUES (@tenant, @object, N'Giocatore');`;
+
+export async function setNickname(player: Player, value: unknown) {
+  const nickname = text(value, 40);
+  return withDatabase(async pool => {
+    await identity(pool.request(), player).input("nickname", sql.NVarChar(40), nickname).query(`SET XACT_ABORT ON; BEGIN TRANSACTION; ${ensureProfile}
+      UPDATE dbo.Profiles SET nickname=@nickname WHERE tenant_id=@tenant AND object_id=@object; COMMIT TRANSACTION;`);
+    return { nickname };
+  });
+}
+
+export async function listTeams(player: Player) {
+  return withDatabase(async pool => {
+    const result = await identity(pool.request(), player).query(`SELECT t.id, t.name, p.nickname,
+      CASE WHEN t.owner_tenant_id=@tenant AND t.owner_object_id=@object THEN 1 ELSE 0 END AS owner
+      FROM dbo.Members m JOIN dbo.Teams t ON t.id=m.team_id
+      JOIN dbo.Profiles p ON p.tenant_id=m.tenant_id AND p.object_id=m.object_id
+      WHERE m.tenant_id=@tenant AND m.object_id=@object ORDER BY t.name;`);
+    return { teams: result.recordset };
+  });
+}
+
+export async function createTeam(player: Player, value: unknown) {
+  const name = text(value, 80), id = randomUUID();
+  return withDatabase(async pool => {
+    await identity(pool.request(), player).input("team", sql.UniqueIdentifier, id).input("name", sql.NVarChar(80), name)
+      .query(`SET XACT_ABORT ON; BEGIN TRANSACTION; ${ensureProfile}
+        INSERT dbo.Teams (id, name, owner_tenant_id, owner_object_id) VALUES (@team, @name, @tenant, @object);
+        INSERT dbo.Members (team_id, tenant_id, object_id) VALUES (@team, @tenant, @object); COMMIT TRANSACTION;`);
+    return { id, name };
+  });
+}
+
+export async function createInvite(player: Player, id: string) {
+  id = teamId(id);
+  const token = randomBytes(32).toString("base64url");
+  const hash = createHash("sha256").update(token).digest();
+  return withDatabase(async pool => {
+    const result = await identity(pool.request(), player).input("team", sql.UniqueIdentifier, id).input("hash", sql.VarBinary(32), hash)
+      .query(`INSERT dbo.Invites (token_hash, team_id, expires_at)
+        SELECT @hash, id, DATEADD(day, 7, SYSUTCDATETIME()) FROM dbo.Teams
+        WHERE id=@team AND owner_tenant_id=@tenant AND owner_object_id=@object
+          AND EXISTS (SELECT 1 FROM dbo.Members WHERE team_id=@team AND tenant_id=@tenant AND object_id=@object);
+        SELECT @@ROWCOUNT AS inserted;`);
+    if (!result.recordset[0].inserted) throw new TeamError(403, "forbidden");
+    return { token };
+  });
+}
+
+export async function acceptInvite(player: Player, value: unknown) {
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(value)) throw new TeamError(400, "invalid_invite");
+  const hash = createHash("sha256").update(value).digest();
+  return withDatabase(async pool => {
+    const result = await identity(pool.request(), player).input("hash", sql.VarBinary(32), hash).query(`SET XACT_ABORT ON; BEGIN TRANSACTION;
+      DECLARE @team uniqueidentifier;
+      SELECT @team=team_id FROM dbo.Invites WITH (UPDLOCK, HOLDLOCK) WHERE token_hash=@hash AND expires_at > SYSUTCDATETIME();
+      IF @team IS NOT NULL BEGIN
+        ${ensureProfile}
+        IF NOT EXISTS (SELECT 1 FROM dbo.Members WITH (UPDLOCK, HOLDLOCK) WHERE team_id=@team AND tenant_id=@tenant AND object_id=@object)
+          INSERT dbo.Members (team_id, tenant_id, object_id) VALUES (@team, @tenant, @object);
+      END;
+      COMMIT TRANSACTION; SELECT @team AS id;`);
+    if (!result.recordset[0].id) throw new TeamError(404, "invalid_invite");
+    return { id: result.recordset[0].id };
+  });
+}
+
+export function scoreMembers(rows: Array<{ tenant_id: string; object_id: string; nickname: string; puzzle_id: string | null; attempts: number | null }>, today: string, reveal: boolean) {
+  const members = new Map<string, { nickname: string; played: boolean; attempts: number | null; points: number; rank: number }>();
+  for (const row of rows) {
+    const key = row.tenant_id + ":" + row.object_id;
+    let member = members.get(key);
+    if (!member) { member = { nickname: row.nickname, played: false, attempts: null, points: 0, rank: 0 }; members.set(key, member); }
+    if (row.puzzle_id === today) { member.played = true; if (reveal) member.attempts = row.attempts; }
+    if (row.puzzle_id && (reveal || row.puzzle_id !== today) && row.attempts !== null) member.points += 7 - row.attempts;
+  }
+  const ranked = [...members.values()].sort((first, second) => second.points - first.points || first.nickname.localeCompare(second.nickname));
+  ranked.forEach((member, index) => { member.rank = index > 0 && member.points === ranked[index - 1].points ? ranked[index - 1].rank : index + 1; });
+  return ranked;
+}
+
+export async function teamDetails(player: Player, id: string, now = new Date()) {
+  id = teamId(id);
+  const today = calendar.puzzleId(now);
+  const day = new Date(today + "T00:00:00Z");
+  day.setUTCDate(day.getUTCDate() - (day.getUTCDay() + 6) % 7);
+  const monday = day.toISOString().slice(0, 10);
+  return withDatabase(async pool => {
+    const request = identity(pool.request(), player).input("team", sql.UniqueIdentifier, id)
+      .input("today", sql.Date, new Date(today + "T00:00:00Z")).input("monday", sql.Date, day);
+    const result = await request.query(`
+      SELECT t.id, t.name FROM dbo.Teams t JOIN dbo.Members m ON m.team_id=t.id
+      WHERE t.id=@team AND m.tenant_id=@tenant AND m.object_id=@object;
+      SELECT 1 AS played FROM dbo.Results WHERE tenant_id=@tenant AND object_id=@object AND puzzle_id=@today;
+      SELECT m.tenant_id, m.object_id, p.nickname, CONVERT(varchar(10), r.puzzle_id, 23) AS puzzle_id, r.attempts
+      FROM dbo.Members m JOIN dbo.Profiles p ON p.tenant_id=m.tenant_id AND p.object_id=m.object_id
+      LEFT JOIN dbo.Results r ON r.tenant_id=m.tenant_id AND r.object_id=m.object_id
+        AND r.created_at > m.joined_at AND r.puzzle_id BETWEEN @monday AND @today
+      WHERE m.team_id=@team AND EXISTS (SELECT 1 FROM dbo.Members viewer WHERE viewer.team_id=@team AND viewer.tenant_id=@tenant AND viewer.object_id=@object);`);
+    const sets = result.recordsets as sql.IRecordSet<unknown>[];
+    const team = sets[0][0];
+    if (!team) throw new TeamError(403, "forbidden");
+    const reveal = sets[1].length > 0;
+    return { team, today, reveal, members: scoreMembers(sets[2] as Parameters<typeof scoreMembers>[0], today, reveal) };
+  });
+}
