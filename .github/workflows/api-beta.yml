@@ -1,3 +1,4 @@
+# Manual Azure Functions beta deployment
 name: API beta
 on:
   workflow_dispatch:
