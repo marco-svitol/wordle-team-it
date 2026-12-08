@@ -1,7 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const database = require("../dist/database.js");
-const { acceptInvite, createTeam, listTeams, scoreMembers, TeamError } = require("../dist/teams.js");
+const { acceptInvite, createTeam, getProfile, listTeams, previewInvite, scoreMembers, setNickname, TeamError } = require("../dist/teams.js");
 
 test("team creation and joining use the same membership cap", async () => {
   const player = { tenantId: "01234567-0123-0123-0123-0123456789ab", objectId: "01234567-0123-0123-0123-0123456789ac" };
@@ -9,11 +9,13 @@ test("team creation and joining use the same membership cap", async () => {
   const invitation = "a".repeat(43);
   const atLimit = error => error instanceof TeamError && error.status === 409 && error.code === "team_limit_reached";
   const results = [
-    { atLimit: false },
-    { atLimit: true },
-    { id: team, atLimit: true },
-    { id: team, atLimit: false },
-    { id: null, atLimit: false },
+    { outcome: "created" },
+    { outcome: "team_limit_reached" },
+    { id: team, outcome: "team_limit_reached" },
+    { id: team, outcome: "accepted" },
+    { id: null, outcome: "accepted" },
+    { outcome: "profile_required" },
+    { id: team, outcome: "profile_required" },
   ];
   const statements = [];
   const original = database.withDatabase;
@@ -37,9 +39,12 @@ test("team creation and joining use the same membership cap", async () => {
     assert.deepEqual(await listTeams(player), { teams: [{ id: team }], teamLimit: 5 });
     assert.equal((await createTeam(player, "Fifth team")).name, "Fifth team");
     await assert.rejects(createTeam(player, "Sixth team"), atLimit);
-    await assert.rejects(acceptInvite(player, invitation), atLimit);
-    assert.deepEqual(await acceptInvite(player, invitation), { id: team });
-    await assert.rejects(acceptInvite(player, invitation), { status: 404, code: "invalid_invite" });
+    await assert.rejects(acceptInvite(player, invitation), { status: 400, code: "invite_confirmation_required" });
+    await assert.rejects(acceptInvite(player, invitation, true), atLimit);
+    assert.deepEqual(await acceptInvite(player, invitation, true), { id: team });
+    await assert.rejects(acceptInvite(player, invitation, true), { status: 404, code: "invalid_invite" });
+    await assert.rejects(createTeam(player, "New player"), { status: 409, code: "profile_required" });
+    await assert.rejects(acceptInvite(player, invitation, true), { status: 409, code: "profile_required" });
     for (const statement of statements) {
       const transaction = statement.indexOf("BEGIN TRANSACTION");
       const playerLock = statement.indexOf("dbo.Profiles WITH (UPDLOCK, HOLDLOCK)");
@@ -48,8 +53,34 @@ test("team creation and joining use the same membership cap", async () => {
       const commit = statement.indexOf("COMMIT TRANSACTION");
       assert.ok(transaction >= 0 && transaction < playerLock && playerLock < membershipCount && membershipCount < insert && insert < commit);
     }
-    assert.ok(statements[2].indexOf("IF NOT EXISTS (SELECT 1 FROM dbo.Members") < statements[2].indexOf("SELECT COUNT(*)"));
+    const alreadyMember = statements[2].indexOf("NOT EXISTS (SELECT 1 FROM dbo.Members");
+    assert.ok(alreadyMember >= 0 && alreadyMember < statements[2].indexOf("SELECT COUNT(*)"));
     assert.equal(results.length, 0);
+  } finally { database.withDatabase = original; }
+});
+
+test("first-time profiles have no nickname until saved, and invite preview reads without joining", async () => {
+  const player = { tenantId: "tenant", objectId: "object" };
+  const token = "a".repeat(43);
+  const records = [[], [], [{ nickname: "Ada" }], [{ id: "team", name: "Amici", inviter: "Bruno" }], []];
+  const statements = [];
+  const original = database.withDatabase;
+  database.withDatabase = async operation => operation({
+    request: () => ({
+      input() { return this; },
+      async query(statement) { statements.push(statement); return { recordset: records.shift() }; },
+    }),
+  });
+  try {
+    assert.deepEqual(await getProfile(player), { nickname: null });
+    assert.deepEqual(await setNickname(player, " Ada "), { nickname: "Ada" });
+    assert.deepEqual(await getProfile(player), { nickname: "Ada" });
+    assert.deepEqual(await previewInvite(token), { id: "team", name: "Amici", inviter: "Bruno" });
+    await assert.rejects(previewInvite(token), { status: 404, code: "invalid_invite" });
+    assert.match(statements[1], /INSERT dbo\.Profiles .*VALUES \(@tenant, @object, @nickname\)/);
+    assert.match(statements[3], /i\.expires_at > SYSUTCDATETIME\(\)/);
+    assert.doesNotMatch(statements[3], /\b(?:INSERT|UPDATE|DELETE)\b/i);
+    assert.equal(records.length, 0);
   } finally { database.withDatabase = original; }
 });
 

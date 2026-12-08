@@ -1,8 +1,8 @@
 import { app, type HttpRequest, type HttpResponseInit } from "@azure/functions";
 import { authenticate, AuthenticationError, type Player } from "./auth";
 import { SqlUnavailableError } from "./database";
-import { saveResult, validResult, type Result } from "./results";
-import { acceptInvite, createInvite, createTeam, listTeams, setNickname, teamDetails, TeamError } from "./teams";
+import { saveResult, validResult } from "./results";
+import { acceptInvite, createInvite, createTeam, getProfile, listTeams, previewInvite, setNickname, teamDetails, TeamError } from "./teams";
 
 type TeamAction = (player: Player, request: HttpRequest) => Promise<unknown>;
 export function teamHandler(action: TeamAction) {
@@ -26,7 +26,7 @@ async function body(request: HttpRequest): Promise<Record<string, unknown>> {
   } catch { throw new TeamError(400, "invalid_input"); }
 }
 
-export function resultHandler(deps: { authenticate: typeof authenticate; saveResult: (player: Player, result: Result) => Promise<"saved" | "conflict" | "expired"> }) {
+export function resultHandler(deps: { authenticate: typeof authenticate; saveResult: typeof saveResult }) {
   return async (request: HttpRequest): Promise<HttpResponseInit> => {
     try {
       const player = await deps.authenticate(request.headers.get("authorization"));
@@ -60,8 +60,8 @@ app.http("results", {
 });
 
 app.http("profile", {
-  methods: ["PUT"], authLevel: "anonymous", route: "profile",
-  handler: teamHandler(async (player, request) => setNickname(player, (await body(request)).nickname)),
+  methods: ["GET", "PUT"], authLevel: "anonymous", route: "profile",
+  handler: teamHandler(async (player, request) => request.method === "GET" ? getProfile(player) : setNickname(player, (await body(request)).nickname)),
 });
 app.http("teams", {
   methods: ["GET", "POST"], authLevel: "anonymous", route: "teams",
@@ -77,5 +77,12 @@ app.http("invite", {
 });
 app.http("acceptInvite", {
   methods: ["POST"], authLevel: "anonymous", route: "invites/accept",
-  handler: teamHandler(async (player, request) => acceptInvite(player, (await body(request)).token)),
+  handler: teamHandler(async (player, request) => {
+    const data = await body(request);
+    return acceptInvite(player, data.token, data.confirmed);
+  }),
+});
+app.http("previewInvite", {
+  methods: ["POST"], authLevel: "anonymous", route: "invites/preview",
+  handler: teamHandler(async (_player, request) => previewInvite((await body(request)).token)),
 });

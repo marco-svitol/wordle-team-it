@@ -4,6 +4,7 @@ import type { Player } from "./auth";
 
 const calendar: { puzzleId(date: Date | number): string; index(id: string): number } = require("./calendar.js");
 export type Result = { puzzleId: string; attempts: number | null };
+type ResultOutcome = "saved" | "conflict" | "expired" | "profile_required";
 
 export function validResult(value: unknown): value is Result {
   if (!value || typeof value !== "object") return false;
@@ -14,7 +15,7 @@ export function validResult(value: unknown): value is Result {
     (result.attempts === null || Number.isInteger(result.attempts) && result.attempts >= 1 && result.attempts <= 6);
 }
 
-export async function saveResult(player: Player, result: Result, now = new Date()): Promise<"saved" | "conflict" | "expired"> {
+export async function saveResult(player: Player, result: Result, now = new Date()): Promise<ResultOutcome> {
   const difference = calendar.index(calendar.puzzleId(now)) - calendar.index(result.puzzleId);
   return withDatabase(async pool => {
     const response = await pool.request()
@@ -26,7 +27,11 @@ export async function saveResult(player: Player, result: Result, now = new Date(
       .query(`SET XACT_ABORT ON;
         BEGIN TRANSACTION;
         IF NOT EXISTS (SELECT 1 FROM dbo.Profiles WITH (UPDLOCK, HOLDLOCK) WHERE tenant_id=@tenant AND object_id=@object)
-          INSERT dbo.Profiles (tenant_id, object_id, nickname) VALUES (@tenant, @object, N'Giocatore');
+        BEGIN
+          COMMIT TRANSACTION;
+          SELECT 'profile_required' AS result;
+          RETURN;
+        END;
         DECLARE @existing tinyint, @found bit = 0, @result varchar(10);
         SELECT @existing=attempts, @found=1 FROM dbo.Results WITH (UPDLOCK, HOLDLOCK)
           WHERE tenant_id=@tenant AND object_id=@object AND puzzle_id=@puzzle;
@@ -39,6 +44,6 @@ export async function saveResult(player: Player, result: Result, now = new Date(
         END;
         COMMIT TRANSACTION;
         SELECT @result AS result;`);
-    return response.recordset[0].result as "saved" | "conflict" | "expired";
+    return response.recordset[0].result as ResultOutcome;
   });
 }
