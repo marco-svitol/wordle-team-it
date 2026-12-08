@@ -11,9 +11,10 @@
   }
   var dialog = document.createElement("dialog");
   dialog.className = "team-dialog";
-  dialog.innerHTML = '<header><h2>Squadre</h2><button class="secondary close" aria-label="Chiudi">&times;</button></header><main><p class="status" role="status" aria-live="polite"></p><div class="actions"><button data-action="login">Accedi</button><button class="secondary" data-action="logout" hidden>Esci</button><button class="secondary" data-action="sync" hidden>Riprova sincronizzazione</button><button class="secondary" data-action="submit" hidden>Invia risultato</button></div><div class="signed" hidden><h3>Profilo</h3><form id="nickname"><input name="nickname" maxlength="40" placeholder="Nickname" aria-label="Nickname" required><button>Salva</button></form><h3>Le tue squadre</h3><form id="create"><input name="name" maxlength="80" placeholder="Nome squadra" aria-label="Nome squadra" required><button>Crea</button></form><ul class="teams"></ul><section class="details"></section></div></main>';
+  dialog.innerHTML = '<header><h2>Squadre</h2><button class="secondary close" aria-label="Chiudi">&times;</button></header><main><p class="status" role="status" aria-live="polite"></p><div class="actions"><button data-action="login">Accedi</button><button class="secondary" data-action="logout" hidden>Esci</button><button class="secondary" data-action="sync" hidden>Riprova sincronizzazione</button><button class="secondary" data-action="submit" hidden>Invia risultato</button></div><div class="signed" hidden><h3>Profilo</h3><form id="nickname"><input name="nickname" maxlength="40" placeholder="Nickname" aria-label="Nickname" required><button>Salva</button></form><h3>Le tue squadre</h3><p class="team-limit" aria-live="polite"></p><form id="create"><input name="name" maxlength="80" placeholder="Nome squadra" aria-label="Nome squadra" required><button>Crea</button></form><ul class="teams"></ul><section class="details"></section></div></main>';
   document.body.appendChild(dialog);
   var status = dialog.querySelector(".status"), list = dialog.querySelector(".teams"), details = dialog.querySelector(".details");
+  var teamCount = dialog.querySelector(".team-limit"), createForm = dialog.querySelector("#create");
   var openButton = document.createElement("button");
   openButton.className = "team-open";
   openButton.style.cssText = "background:none;border:0;cursor:pointer;color:var(--color-tone-1);font:inherit;font-weight:bold;padding:4px";
@@ -68,6 +69,7 @@
     return result;
   }
   function message(error) {
+    if (error.message === "team_limit_reached") return "Hai raggiunto il limite di squadre per giocatore.";
     if (error.status === 503 || error.name === "TypeError" || error.name === "TimeoutError") return "Servizio temporaneamente non disponibile. I risultati pendenti sono conservati.";
     if (error.status === 401 || error.name === "InteractionRequiredAuthError") return "Accesso scaduto: accedi nuovamente.";
     return error.message || "Errore di sincronizzazione";
@@ -100,6 +102,11 @@
   }
   async function refresh() {
     var result = await api("/teams");
+    var hasLimit = Number.isInteger(result.teamLimit);
+    createForm.hidden = hasLimit && result.teams.length >= result.teamLimit;
+    teamCount.textContent = hasLimit
+      ? result.teams.length + " di " + result.teamLimit + " squadre" + (createForm.hidden ? ". Hai raggiunto il limite." : ".")
+      : "";
     list.replaceChildren();
     result.teams.forEach(function (team) {
       var item = document.createElement("li"), name = document.createElement("span"), button = document.createElement("button");
@@ -145,7 +152,17 @@
     dialog.querySelector(".signed").hidden = !account;
     if (!account) { show(sessionStorage.getItem(invitationKey) ? "Accedi per accettare l'invito." : "Accedi per usare le squadre."); return; }
     var invite = sessionStorage.getItem(invitationKey);
-    if (invite) { await api("/invites/accept", "POST", { token: invite }); sessionStorage.removeItem(invitationKey); }
+    if (invite) {
+      try {
+        await api("/invites/accept", "POST", { token: invite });
+        sessionStorage.removeItem(invitationKey);
+      } catch (error) {
+        if (error.message !== "team_limit_reached") throw error;
+        await refresh();
+        show("Invito non accettato. " + message(error));
+        return;
+      }
+    }
     await sync();
     await refresh();
   }
@@ -163,8 +180,16 @@
   dialog.querySelector("#nickname").onsubmit = async function (event) {
     event.preventDefault(); try { await api("/profile", "PUT", { nickname: event.target.elements.nickname.value }); show("Nickname salvato."); } catch (error) { show(message(error)); }
   };
-  dialog.querySelector("#create").onsubmit = async function (event) {
-    event.preventDefault(); try { await api("/teams", "POST", { name: event.target.elements.name.value }); event.target.reset(); await refresh(); } catch (error) { show(message(error)); }
+  createForm.onsubmit = async function (event) {
+    event.preventDefault();
+    try {
+      await api("/teams", "POST", { name: createForm.elements.name.value });
+      createForm.reset();
+      await refresh();
+    } catch (error) {
+      if (error.message === "team_limit_reached") await refresh().catch(function () {});
+      show(message(error));
+    }
   };
   window.addEventListener("puzzle-completed", function (event) {
     if (!accountKey()) return;

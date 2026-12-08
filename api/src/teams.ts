@@ -4,6 +4,7 @@ import type { Player } from "./auth";
 import { withDatabase } from "./database";
 
 const calendar: { puzzleId(date: Date | number): string } = require("./calendar.js");
+const teamLimit = 5;
 export class TeamError extends Error {
   constructor(public status: number, public code: string) { super(code); }
 }
@@ -18,8 +19,10 @@ function teamId(value: string): string {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) throw new TeamError(400, "invalid_team");
   return value;
 }
+// Take the player's profile lock before checking or changing their memberships.
 const ensureProfile = `IF NOT EXISTS (SELECT 1 FROM dbo.Profiles WITH (UPDLOCK, HOLDLOCK) WHERE tenant_id=@tenant AND object_id=@object)
   INSERT dbo.Profiles (tenant_id, object_id, nickname) VALUES (@tenant, @object, N'Giocatore');`;
+const hasTeamCapacity = `(SELECT COUNT(*) FROM dbo.Members WHERE tenant_id=@tenant AND object_id=@object) < @teamLimit`;
 
 export async function setNickname(player: Player, value: unknown) {
   const nickname = text(value, 40);
@@ -37,17 +40,24 @@ export async function listTeams(player: Player) {
       FROM dbo.Members m JOIN dbo.Teams t ON t.id=m.team_id
       JOIN dbo.Profiles p ON p.tenant_id=m.tenant_id AND p.object_id=m.object_id
       WHERE m.tenant_id=@tenant AND m.object_id=@object ORDER BY t.name;`);
-    return { teams: result.recordset };
+    return { teams: result.recordset, teamLimit };
   });
 }
 
 export async function createTeam(player: Player, value: unknown) {
   const name = text(value, 80), id = randomUUID();
   return withDatabase(async pool => {
-    await identity(pool.request(), player).input("team", sql.UniqueIdentifier, id).input("name", sql.NVarChar(80), name)
-      .query(`SET XACT_ABORT ON; BEGIN TRANSACTION; ${ensureProfile}
-        INSERT dbo.Teams (id, name, owner_tenant_id, owner_object_id) VALUES (@team, @name, @tenant, @object);
-        INSERT dbo.Members (team_id, tenant_id, object_id) VALUES (@team, @tenant, @object); COMMIT TRANSACTION;`);
+    const result = await identity(pool.request(), player)
+      .input("team", sql.UniqueIdentifier, id).input("name", sql.NVarChar(80), name).input("teamLimit", sql.Int, teamLimit)
+      .query(`SET XACT_ABORT ON; BEGIN TRANSACTION;
+        DECLARE @atLimit bit = 0;
+        ${ensureProfile}
+        IF ${hasTeamCapacity} BEGIN
+          INSERT dbo.Teams (id, name, owner_tenant_id, owner_object_id) VALUES (@team, @name, @tenant, @object);
+          INSERT dbo.Members (team_id, tenant_id, object_id) VALUES (@team, @tenant, @object);
+        END ELSE SET @atLimit = 1;
+        COMMIT TRANSACTION; SELECT @atLimit AS atLimit;`);
+    if (result.recordset[0].atLimit) throw new TeamError(409, "team_limit_reached");
     return { id, name };
   });
 }
@@ -72,17 +82,24 @@ export async function acceptInvite(player: Player, value: unknown) {
   if (typeof value !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(value)) throw new TeamError(400, "invalid_invite");
   const hash = createHash("sha256").update(value).digest();
   return withDatabase(async pool => {
-    const result = await identity(pool.request(), player).input("hash", sql.VarBinary(32), hash).query(`SET XACT_ABORT ON; BEGIN TRANSACTION;
+    const result = await identity(pool.request(), player).input("hash", sql.VarBinary(32), hash)
+      .input("teamLimit", sql.Int, teamLimit).query(`SET XACT_ABORT ON; BEGIN TRANSACTION;
       DECLARE @team uniqueidentifier;
+      DECLARE @atLimit bit = 0;
       SELECT @team=team_id FROM dbo.Invites WITH (UPDLOCK, HOLDLOCK) WHERE token_hash=@hash AND expires_at > SYSUTCDATETIME();
       IF @team IS NOT NULL BEGIN
         ${ensureProfile}
-        IF NOT EXISTS (SELECT 1 FROM dbo.Members WITH (UPDLOCK, HOLDLOCK) WHERE team_id=@team AND tenant_id=@tenant AND object_id=@object)
-          INSERT dbo.Members (team_id, tenant_id, object_id) VALUES (@team, @tenant, @object);
+        IF NOT EXISTS (SELECT 1 FROM dbo.Members WITH (UPDLOCK, HOLDLOCK) WHERE team_id=@team AND tenant_id=@tenant AND object_id=@object) BEGIN
+          IF ${hasTeamCapacity}
+            INSERT dbo.Members (team_id, tenant_id, object_id) VALUES (@team, @tenant, @object);
+          ELSE SET @atLimit = 1;
+        END;
       END;
-      COMMIT TRANSACTION; SELECT @team AS id;`);
-    if (!result.recordset[0].id) throw new TeamError(404, "invalid_invite");
-    return { id: result.recordset[0].id };
+      COMMIT TRANSACTION; SELECT @team AS id, @atLimit AS atLimit;`);
+    const invite = result.recordset[0];
+    if (!invite.id) throw new TeamError(404, "invalid_invite");
+    if (invite.atLimit) throw new TeamError(409, "team_limit_reached");
+    return { id: invite.id };
   });
 }
 
