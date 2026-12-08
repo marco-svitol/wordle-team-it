@@ -1,23 +1,27 @@
 .team-dialog { border: 0; padding: 0; width: min(94vw, 600px); max-height: 90vh; color: var(--color-tone-1); background: var(--color-background); box-shadow: 0 8px 36px #0005; }
 .team-dialog::backdrop { background: #0009; }
-.team-dialog * { box-sizing: border-box; }
+.team-dialog *, .team-panel * { box-sizing: border-box; }
 .team-dialog header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--color-tone-4); }
-.team-dialog h2, .team-dialog h3 { margin: 0; font-size: 19px; }
-.team-dialog h3 { font-size: 16px; margin: 22px 0 10px; }
+.team-dialog h2 { margin: 0; font-size: 19px; }
+.team-panel h3 { font-size: 16px; margin: 22px 0 10px; }
 .team-dialog main { padding: 0 20px 24px; }
-.team-dialog button, .team-dialog input { font: inherit; }
-.team-dialog button { border: 0; background: var(--darkendGreen); color: white; padding: 9px 12px; cursor: pointer; border-radius: 3px; }
-.team-dialog button.secondary { background: var(--color-tone-5); color: var(--color-tone-1); }
-.team-dialog button:disabled { opacity: .6; cursor: default; }
-.team-dialog .close { font-size: 24px; line-height: 1; padding: 3px 8px; }
-.team-dialog form { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
-.team-dialog form[hidden] { display: none; }
-.team-dialog input { min-width: 0; flex: 1 1 150px; padding: 8px; border: 1px solid var(--color-tone-4); color: var(--color-tone-1); background: var(--color-background); }
-.team-dialog .status { padding: 10px 0; min-height: 2em; color: var(--color-tone-2); overflow-wrap: anywhere; }
-.team-dialog .current-team + .current-team { margin-top: 20px; border-top: 1px solid var(--color-tone-4); }
-.team-dialog .leave-team { margin: 14px 0; }
-.team-dialog table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
-.team-dialog td, .team-dialog th { padding: 8px 4px; border-bottom: 1px solid var(--color-tone-5); overflow-wrap: anywhere; }
-.team-dialog .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.team-dialog .invitation { border: 1px solid var(--color-tone-4); padding: 14px; margin-top: 16px; overflow-wrap: anywhere; }
-.team-dialog .invitation h3 { margin-top: 0; }
+.team-panel { width: 100%; margin-bottom: 12px; }
+.team-dialog .close, .team-panel button, .team-panel input { font: inherit; }
+.team-panel button { border: 0; background: var(--darkendGreen); color: white; padding: 9px 12px; cursor: pointer; border-radius: 3px; }
+.team-panel button.secondary { background: var(--color-tone-5); color: var(--color-tone-1); }
+.team-panel button:disabled { opacity: .6; cursor: default; }
+.team-dialog .close { border: 0; cursor: pointer; color: inherit; background: var(--color-tone-5); font-size: 24px; line-height: 1; padding: 3px 8px; }
+.team-panel form { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+.team-panel form[hidden] { display: none; }
+.team-panel input { min-width: 0; flex: 1 1 150px; padding: 8px; border: 1px solid var(--color-tone-4); color: var(--color-tone-1); background: var(--color-background); }
+.team-panel .status { padding: 10px 0; min-height: 2em; color: var(--color-tone-2); overflow-wrap: anywhere; }
+.team-panel table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+.team-panel td, .team-panel th { padding: 8px 4px; border-bottom: 1px solid var(--color-tone-5); overflow-wrap: anywhere; }
+.team-panel .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.team-panel .invitation { border: 1px solid var(--color-tone-4); padding: 14px; margin-top: 16px; overflow-wrap: anywhere; }
+.team-panel .invitation h3 { margin-top: 0; }
+
+.team-panel caption { font-weight: bold; text-align: left; margin: 14px 0 6px; }
+.team-panel .own-result { font-weight: bold; background: var(--color-tone-6); }
+.team-panel .points-legend { margin-top: 14px; }
+.team-panel summary { cursor: pointer; }

@@ -24,13 +24,14 @@
   readInvitationLink();
 
   var memberships = null, nickname = "", invitePreview = null, creation = null;
-  var opening = null, syncPromise = null, syncAgain = false;
+  var opening = null, membershipRequest = null, activeStats = null;
+  var syncPromise = null, syncAgain = false;
   var dialog = document.createElement("dialog");
   dialog.className = "team-dialog";
   dialog.setAttribute("aria-labelledby", "teams-title");
   dialog.innerHTML = [
     '<header><h2 id="teams-title">Squadre</h2><button class="secondary close" aria-label="Chiudi">&times;</button></header>',
-    '<main><p class="status" role="status" hidden></p>',
+    '<main class="team-panel"><p class="status" role="status" hidden></p>',
     '<section class="invitation" aria-labelledby="team-invite-heading" hidden>',
     '<h3 id="team-invite-heading">Invito a una squadra</h3><p class="invite-summary"></p>',
     '<p class="invite-blocked" hidden>Lascia la tua squadra attuale per accettare questo invito.</p>',
@@ -42,17 +43,17 @@
     '<button>Crea squadra</button></form></section>',
     '<section class="my-teams" hidden><section class="details"></section>',
     '<p class="result-status" role="status" hidden></p>',
-    '<button class="secondary submit-result" hidden>Invia il risultato</button>',
     '<button class="secondary retry-result" hidden>Riprova a inviare il risultato</button></section></main>'
   ].join("");
   document.body.appendChild(dialog);
 
-  var status = dialog.querySelector(".status"), resultStatus = dialog.querySelector(".result-status");
-  var details = dialog.querySelector(".details");
-  var createForm = dialog.querySelector("#create"), inviteForm = dialog.querySelector("#accept-invite");
-  var invitation = dialog.querySelector(".invitation"), submitResult = dialog.querySelector(".submit-result");
-  var acceptButton = inviteForm.querySelector('button:not([type="button"])'), inviteBlocked = dialog.querySelector(".invite-blocked");
-  var retryResult = dialog.querySelector(".retry-result");
+  var panel = dialog.querySelector("main");
+  var status = panel.querySelector(".status"), resultStatus = panel.querySelector(".result-status");
+  var details = panel.querySelector(".details");
+  var createForm = panel.querySelector("#create"), inviteForm = panel.querySelector("#accept-invite");
+  var invitation = panel.querySelector(".invitation");
+  var acceptButton = inviteForm.querySelector('button:not([type="button"])'), inviteBlocked = panel.querySelector(".invite-blocked");
+  var retryResult = panel.querySelector(".retry-result");
   var game = document.querySelector("game-app");
   var openButton = document.createElement("button"), nicknameBadge = document.createElement("span");
   openButton.className = "team-open";
@@ -123,23 +124,37 @@
     }
     acceptButton.disabled = memberships === null || Boolean(blocked);
     invitation.hidden = !invitePreview;
-    dialog.querySelector(".create-section").hidden = Boolean(invitePreview) || Boolean(memberships?.length);
-    dialog.querySelector(".my-teams").hidden = !memberships?.length;
+    panel.querySelector(".create-section").hidden = Boolean(invitePreview) || Boolean(memberships?.length);
+    panel.querySelector(".my-teams").hidden = !memberships?.length;
     nicknameBadge.textContent = nickname;
     nicknameBadge.title = nickname;
     nicknameBadge.hidden = !nickname || !memberships?.length;
-    submitResult.hidden = !memberships?.length || !["WIN", "FAIL"].includes(game.gameStatus);
   }
-  async function refresh() {
-    var result = deviceKey ? await api("/teams") : { teams: [] };
-    memberships = result.teams;
-    nickname = result.nickname ?? memberships[0]?.nickname ?? "";
-    updateForm();
+  function refresh() {
+    if (!membershipRequest) {
+      membershipRequest = (deviceKey ? api("/teams") : Promise.resolve({ teams: [] }))
+        .then(function (result) {
+          memberships = result.teams;
+          nickname = result.nickname ?? memberships[0]?.nickname ?? "";
+          updateForm();
+        }).finally(function () { membershipRequest = null; });
+    }
+    return membershipRequest;
+  }
+  function renderTeam() {
+    var team = memberships?.[0];
+    details.replaceChildren();
+    if (activeStats?.isConnected) activeStats.showTeamResults(panel, team?.name);
+    if (team) showTeam(team);
   }
   async function refreshTeamsPanel() {
     await refresh();
-    details.replaceChildren();
-    memberships.forEach(showTeam);
+    if (memberships.length && dialog.open) {
+      dialog.close();
+      game.showStatsModal();
+    } else {
+      renderTeam();
+    }
   }
   async function preview() {
     var token = sessionStorage.getItem(invitationKey);
@@ -148,7 +163,7 @@
       var detail = await api("/invites/preview", "POST", { token }, true);
       if (sessionStorage.getItem(invitationKey) !== token) return;
       invitePreview = { token, id: detail.id, name: detail.name };
-      dialog.querySelector(".invite-summary").textContent = detail.inviter + " ti invita a unirti alla squadra «" + detail.name + "».";
+      panel.querySelector(".invite-summary").textContent = detail.inviter + " ti invita a unirti alla squadra «" + detail.name + "».";
       updateForm();
     } catch (error) {
       if (sessionStorage.getItem(invitationKey) !== token) return;
@@ -162,13 +177,25 @@
     updateForm();
   }
   function openTeams() {
-    if (!dialog.open) dialog.showModal();
-    if (!opening) {
-      show("Caricamento delle squadre…");
-      opening = Promise.all([refreshTeamsPanel(), preview()]).then(function () { show(""); })
-        .catch(function (error) { show(message(error)); })
-        .finally(function () { opening = null; });
-    }
+    if (opening) return opening;
+    show("Caricamento delle squadre…");
+    opening = (async function () {
+      var membershipError;
+      try { await refresh(); } catch (error) { membershipError = error; }
+      if (memberships?.length) {
+        if (dialog.open) dialog.close();
+        var previousStats = activeStats;
+        game.showStatsModal();
+        if (previousStats && activeStats === previousStats) renderTeam();
+      } else if (!activeStats?.isConnected) {
+        dialog.appendChild(panel);
+        if (!dialog.open) dialog.showModal();
+      }
+      try {
+        await preview();
+        show(membershipError ? message(membershipError) : "");
+      } catch (error) { show(message(error)); }
+    })().finally(function () { opening = null; });
     return opening;
   }
   function pendingMessage(items) {
@@ -199,12 +226,13 @@
       sync().catch(function (error) { showResult(message(error)); });
     } catch (error) { showResult(message(error)); }
   }
-  async function showTeam(team) {
-    var section = document.createElement("section"), title = document.createElement("h3");
+  function showTeam(team) {
+    var section = document.createElement("section");
     section.className = "current-team";
-    title.textContent = team.name;
-    section.appendChild(title);
     details.appendChild(section);
+    var actions = document.createElement("div");
+    actions.className = "actions";
+    section.appendChild(actions);
     if (team.owner) {
       var invite = document.createElement("button"), inviteUrl;
       invite.textContent = "Copia link di invito";
@@ -225,11 +253,9 @@
           invite.disabled = false;
         }
       };
-      section.appendChild(invite);
+      actions.appendChild(invite);
     }
     var ranking = document.createElement("div");
-    ranking.textContent = "Caricamento della classifica…";
-    section.appendChild(ranking);
     var leave = document.createElement("button");
     leave.className = "secondary leave-team";
     leave.textContent = "Lascia la squadra";
@@ -245,107 +271,98 @@
       } catch (error) { show(message(error)); }
       finally { leave.disabled = false; }
     };
-    section.appendChild(leave);
-    try {
-      var data = await api("/teams/" + encodeURIComponent(team.id));
-      ranking.replaceChildren(standingsTable(data, "Oggi"));
-    } catch (error) { ranking.textContent = message(error); }
+    actions.appendChild(leave);
+    section.appendChild(ranking);
+
+    var legend = document.createElement("details");
+    legend.className = "points-legend";
+    legend.innerHTML = "<summary>Legenda dei punti</summary>"
+      + "<p>Una soluzione in 1, 2, 3, 4, 5 o 6 mosse vale rispettivamente 6, 5, 4, 3, 2 o 1 punto. Una sfida non risolta vale 0 punti.</p>"
+      + "<p>La settimana va da lunedì a domenica. La classifica di sempre conta i punti guadagnati da quando ciascun giocatore fa parte della squadra.</p>";
+    section.appendChild(legend);
+
+    async function loadStandings() {
+      ranking.textContent = "Caricamento della classifica…";
+      try {
+        await (syncPromise || sync());
+        if (!ranking.isConnected) return;
+        var puzzleId = game.puzzleId;
+        var data = await api("/teams/" + encodeURIComponent(team.id) + "?puzzleId=" + encodeURIComponent(puzzleId));
+        if (!ranking.isConnected) return;
+        var rankings = [
+          standingsTable(data.members, "Classifica settimanale", "Punti della settimana"),
+          standingsTable(data.allTimeMembers ?? [], "Classifica di sempre", "Punti totali"),
+        ];
+        var weeklyRank = data.members.find(member => member.isYou)?.rank;
+        var allTimeRank = data.allTimeMembers?.find(member => member.isYou)?.rank;
+        if (weeklyRank) {
+          var position = document.createElement("p");
+          position.textContent = "La tua posizione: " + weeklyRank + "º posto questa settimana"
+            + (allTimeRank ? " e " + allTimeRank + "º posto nella classifica di sempre." : ".");
+          rankings.unshift(position);
+        }
+        ranking.replaceChildren(...rankings);
+        var pending = PendingResults.read(localStorage).some(item => item.account === deviceKey && item.puzzleId === puzzleId);
+        if (data.reveal) return;
+        if (["WIN", "FAIL"].includes(game.gameStatus) && !pending) {
+          var feedback = document.createElement("p"), publishButton = document.createElement("button");
+          feedback.textContent = "Hai completato questa sfida su questo browser. Puoi aggiungere il risultato alla classifica.";
+          publishButton.textContent = "Pubblica il risultato di questa sfida";
+          publishButton.onclick = function () {
+            publish({ puzzleId, attempts: game.gameStatus === "WIN" ? game.rowIndex : null });
+            loadStandings();
+          };
+          ranking.append(feedback, publishButton);
+        } else {
+          var spoilerNotice = document.createElement("p");
+          spoilerNotice.textContent = "Gli esiti della sfida compaiono dopo la pubblicazione del tuo risultato.";
+          ranking.appendChild(spoilerNotice);
+        }
+      } catch (error) {
+        if (!ranking.isConnected) return;
+        ranking.textContent = message(error) + " ";
+        var retry = document.createElement("button");
+        retry.className = "secondary";
+        retry.textContent = "Riprova a caricare le classifiche";
+        retry.onclick = loadStandings;
+        ranking.appendChild(retry);
+      }
+    }
+    loadStandings();
   }
-  function standingsTable(data, resultHeading) {
+  function standingsTable(members, title, pointsHeading) {
     var table = document.createElement("table");
-    table.innerHTML = '<thead><tr><th scope="col">Pos.</th><th scope="col">Giocatore</th><th scope="col"></th><th scope="col">Punti</th></tr></thead>';
-    table.querySelector("th:nth-child(3)").textContent = resultHeading;
+    table.innerHTML = '<caption></caption><thead><tr><th scope="col">Pos.</th><th scope="col">Giocatore</th><th scope="col">Ultimo risultato</th><th scope="col"></th></tr></thead>';
+    table.querySelector("caption").textContent = title;
+    table.querySelector("th:last-child").textContent = pointsHeading;
     var tbody = document.createElement("tbody");
-    data.members.forEach(function (member) {
+    members.forEach(function (member) {
       var row = document.createElement("tr");
       if (member.isYou) row.className = "own-result";
       var name = member.isYou ? member.nickname + " (tu)" : member.nickname;
-      var result = !member.played ? "Non giocato" : !data.reveal ? "Giocato" : member.attempts === null ? "X/6" : member.attempts + "/6";
+      var last = member.lastResult;
+      var result = "—";
+      if (last) {
+        var moves = last.attempts === null ? "Non risolto" : last.attempts === 1 ? "1 mossa" : last.attempts + " mosse";
+        result = moves + " (" + last.points + (last.points === 1 ? " punto)" : " punti)");
+      }
       [member.rank, name, result, member.points].forEach(function (value) {
-        var cell = document.createElement("td"); cell.textContent = String(value); row.appendChild(cell);
+        var cell = document.createElement("td");
+        cell.textContent = String(value);
+        row.appendChild(cell);
       });
       tbody.appendChild(row);
     });
     table.appendChild(tbody);
     return table;
   }
-  async function showTeamSummary(detail) {
-    if (!deviceKey || typeof detail.stats.showTeamResults !== "function") return;
+  async function showTeamSummary(stats) {
+    if (!deviceKey || activeStats === stats) return;
     if (memberships === null) await refresh();
-    if (!memberships?.length || !detail.stats.isConnected) return;
-    var teams = memberships;
-    var panel = document.createElement("section"), heading = document.createElement("h2"), outcome = document.createElement("p");
-    panel.className = "team-summary";
-    heading.textContent = teams.length === 1 ? "Risultati della tua squadra" : "Risultati delle tue squadre";
-    outcome.textContent = "Il tuo risultato: " + (detail.attempts ?? "X") + "/6";
-    panel.append(heading, outcome);
-    var selectedTeam = teams[0];
-    if (teams.length > 1) {
-      var label = document.createElement("label"), picker = document.createElement("select");
-      label.className = "team-switcher";
-      label.textContent = "Squadra";
-      picker.setAttribute("aria-label", "Squadra");
-      teams.forEach(function (team) {
-        var option = document.createElement("option");
-        option.value = team.id;
-        option.textContent = team.name;
-        picker.appendChild(option);
-      });
-      picker.onchange = function () {
-        selectedTeam = teams.find(function (team) { return team.id === picker.value; });
-        loadStandings();
-      };
-      label.appendChild(picker);
-      panel.appendChild(label);
-    }
-    var feedback = document.createElement("p"), standings = document.createElement("div"), action = document.createElement("button");
-    feedback.setAttribute("role", "status");
-    action.hidden = true;
-    panel.append(feedback, standings, action);
-    detail.stats.showTeamResults(panel);
-
-    var loadNumber = 0;
-    async function loadStandings() {
-      var number = ++loadNumber, team = selectedTeam;
-      action.hidden = true;
-      feedback.textContent = "Caricamento della classifica…";
-      standings.replaceChildren();
-      try {
-        await (syncPromise || sync());
-        if (number !== loadNumber || !detail.stats.isConnected) return;
-        var data = await api("/teams/" + encodeURIComponent(team.id) + "?puzzleId=" + encodeURIComponent(detail.puzzleId));
-        if (number !== loadNumber || !detail.stats.isConnected) return;
-        var table = standingsTable(data, "Esito");
-        table.createCaption().textContent = "Classifica settimanale · " + team.name;
-        standings.appendChild(table);
-        var pending = PendingResults.read(localStorage).find(function (item) {
-          return item.account === deviceKey && item.puzzleId === detail.puzzleId;
-        });
-        feedback.textContent = pending ? pendingMessage([pending]) : "";
-        if (pending?.status === "pending") {
-          action.textContent = "Riprova a inviare il risultato";
-          action.onclick = loadStandings;
-          action.hidden = false;
-        } else if (!pending && !data.reveal) {
-          feedback.textContent = "Invia il tuo risultato per vedere gli esiti della squadra.";
-          action.textContent = "Invia il risultato";
-          action.onclick = function () {
-            try {
-              PendingResults.put(localStorage, deviceKey, { puzzleId: detail.puzzleId, attempts: detail.attempts });
-              loadStandings();
-            } catch (error) { feedback.textContent = message(error); }
-          };
-          action.hidden = false;
-        }
-      } catch (error) {
-        if (number !== loadNumber || !detail.stats.isConnected) return;
-        feedback.textContent = message(error);
-        action.textContent = "Riprova a caricare la classifica";
-        action.onclick = loadStandings;
-        action.hidden = false;
-      }
-    }
-    await loadStandings();
+    if (!stats.isConnected || !memberships?.length) return;
+    if (dialog.open) dialog.close();
+    activeStats = stats;
+    renderTeam();
   }
   openButton.onclick = openTeams;
   dialog.querySelector(".close").onclick = function () { dialog.close(); };
@@ -396,12 +413,14 @@
     }
     finally { button.disabled = false; }
   };
-  submitResult.onclick = function () {
-    publish({ puzzleId: game.puzzleId, attempts: game.gameStatus === "WIN" ? game.rowIndex : null });
+  retryResult.onclick = async function () {
+    try {
+      await sync();
+      renderTeam();
+    } catch (error) { showResult(message(error)); }
   };
-  retryResult.onclick = function () { sync().catch(function (error) { showResult(message(error)); }); };
   window.addEventListener("game-results-opened", function (event) {
-    showTeamSummary(event.detail).catch(function (error) { showResult(message(error)); });
+    showTeamSummary(event.detail.stats).catch(function (error) { show(message(error)); });
   });
   window.addEventListener("puzzle-completed", function (event) {
     if (!deviceKey) return;
@@ -411,7 +430,11 @@
       if (memberships.length) publish(event.detail);
     }).catch(function (error) { showResult(message(error)); });
   });
-  window.addEventListener("online", function () { sync().catch(function (error) { showResult(message(error)); }); });
+  window.addEventListener("online", function () {
+    sync().then(function () {
+      if (activeStats?.isConnected) renderTeam();
+    }).catch(function (error) { showResult(message(error)); });
+  });
   window.addEventListener("hashchange", function () {
     if (!readInvitationLink()) return;
     invitePreview = null;
@@ -421,6 +444,6 @@
   });
   if (sessionStorage.getItem(invitationKey)) openTeams();
   else if (deviceKey) refresh().then(function () {
-    if (memberships.length) return sync();
+    if (memberships.length) game.showStatsModal();
   }).catch(function (error) { show(message(error)); });
 })();
