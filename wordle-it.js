@@ -869,7 +869,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
       }(va(a, e))
   }
   var Sa = document.createElement("template");
-  Sa.innerHTML = '\n  <style>\n  .setting {\n    display: flex;\n    justify-content: space-between;\n    align-items: center;\n    border-bottom: 1px solid var(--color-tone-4);\n    padding: 16px 0;\n  }\n\n  a, a:visited {\n    color: var(--color-tone-2);\n  }\n\n  .title {\n    font-size: 18px;\n  }\n  .text {\n    padding-right: 8px;\n  }\n  .description {\n    font-size: 12px;\n    color: var(--color-tone-2);\n  }\n\n  #footnote {\n    position: absolute;\n    bottom: 0;\n    right: 0;\n    padding: 16px;\n    color: var(--color-tone-2);\n    font-size: 12px;\n    text-align: right;\n  }\n\n  @media only screen and (min-device-width : 320px) and (max-device-width : 480px) {\n    .setting {\n      padding: 16px;\n    }\n  }\n\n  </style>\n  <div class="sections">\n    <section>\n      <div class="setting">\n        <div class="text">\n          <div class="title">Il gioco si fa duro</div>\n          <div class="description">Ogni lettera nota deve essere usata nei tentativi successivi</div>\n        </div>\n        <div class="control">\n          <game-switch id="hard-mode" name="hard-mode"></game-switch>\n        </div>\n      </div>\n      <div class="setting">\n        <div class="text">\n          <div class="title">Tema nero</div>\n        </div>\n        <div class="control">\n          <game-switch id="dark-theme" name="dark-theme"></game-switch>\n        </div>\n      </div>\n      <div class="setting">\n        <div class="text">\n          <div class="title">Colori ad alto contrasto</div>\n        </div>\n        <div class="control">\n          <game-switch id="color-blind-theme" name="color-blind-theme"></game-switch>\n        </div>\n      </div>\n    </section>\n\n    <section>\n      <div class="setting">\n        <div class="text">\n          <div class="title">Feedback</div>\n        </div>\n        <div class="control">\n          <a href="https://github.com/pietroppeter/wordle-it/issues/new" target="blank" title="github.com/pietroppeter/wordle-it">Github</a>\n          |\n          <a href="https://twitter.com/intent/tweet?screen_name=pietroppeter" target="blank" title="@pietroppeter">Twitter</a>\n        </div>\n      </div>\n    </section>\n  </div>\n  <div id="footnote">\n    <div id="puzzle-number"></div>\n    <div id="hash"></div>\n  <div>\n';
+  Sa.innerHTML = '\n  <style>\n  .setting {\n    display: flex;\n    justify-content: space-between;\n    align-items: center;\n    border-bottom: 1px solid var(--color-tone-4);\n    padding: 16px 0;\n  }\n\n  a, a:visited {\n    color: var(--color-tone-2);\n  }\n\n  .title {\n    font-size: 18px;\n  }\n  .text {\n    padding-right: 8px;\n  }\n  .description {\n    font-size: 12px;\n    color: var(--color-tone-2);\n  }\n\n  #footnote {\n    margin-top: 16px;\n    padding: 16px;\n    color: var(--color-tone-2);\n    font-size: 12px;\n    text-align: right;\n  }\n\n  @media only screen and (min-device-width : 320px) and (max-device-width : 480px) {\n    .setting {\n      padding: 16px;\n    }\n  }\n\n  </style>\n  <div class="sections">\n    <section>\n      <div class="setting">\n        <div class="text">\n          <div class="title">Il gioco si fa duro</div>\n          <div class="description">Ogni lettera nota deve essere usata nei tentativi successivi</div>\n        </div>\n        <div class="control">\n          <game-switch id="hard-mode" name="hard-mode"></game-switch>\n        </div>\n      </div>\n      <div class="setting">\n        <div class="text">\n          <div class="title">Tema nero</div>\n        </div>\n        <div class="control">\n          <game-switch id="dark-theme" name="dark-theme"></game-switch>\n        </div>\n      </div>\n      <div class="setting">\n        <div class="text">\n          <div class="title">Colori ad alto contrasto</div>\n        </div>\n        <div class="control">\n          <game-switch id="color-blind-theme" name="color-blind-theme"></game-switch>\n        </div>\n      </div>\n    </section>\n\n    <section>\n      <div class="setting">\n        <div class="text">\n          <div class="title">Feedback</div>\n        </div>\n        <div class="control">\n          <a href="https://github.com/marco-svitol/wordle-team-it/issues/new" target="_blank" rel="noopener" title="github.com/marco-svitol/wordle-team-it">GitHub</a>\n        </div>\n      </div>\n    </section>\n  </div>\n  <div id="footnote">\n    <div id="puzzle-number"></div>\n    <div id="build-info"></div>\n  </div>\n';
   var _a = function(e) {
       n(t, e);
       var a = h(t);
@@ -883,8 +883,10 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
       return o(t, [{
           key: "connectedCallback",
           value: function() {
-              var e, a = this;
-              this.shadowRoot.appendChild(Sa.content.cloneNode(!0)), this.shadowRoot.querySelector("#hash").textContent = null === (e = window.wordle) || void 0 === e ? void 0 : e.hash, this.shadowRoot.querySelector("#puzzle-number").textContent = "#".concat(this.gameApp.dayOffset), this.shadowRoot.addEventListener("game-switch-change", (function(e) {
+              var a = this;
+              var config = window.TEAM_CONFIG || {};
+              var version = config.APP_VERSION ? "Versione " + config.APP_VERSION + " · " : "";
+              this.shadowRoot.appendChild(Sa.content.cloneNode(!0)), this.shadowRoot.querySelector("#build-info").textContent = version + (config.BUILD_SHA ? "Build " + config.BUILD_SHA : "Build locale"), this.shadowRoot.querySelector("#puzzle-number").textContent = "#".concat(this.gameApp.dayOffset), this.shadowRoot.addEventListener("game-switch-change", (function(e) {
                   e.stopPropagation();
                   var s = e.detail,
                       t = s.name,
@@ -1190,14 +1192,22 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
           }, {
               key: "showStatsModal",
               value: function() {
-                  var e = this.$game.querySelector("game-modal"),
+                  var e = this.$game.querySelector("game-modal");
+                  var completed = [Za, es].includes(this.gameStatus);
+                  var a = e.querySelector("game-stats");
+                  if (!a || a.hasAttribute("completed") !== completed) {
                       a = document.createElement("game-stats");
-                  this.gameStatus === Za && this.rowIndex <= 6 && a.setAttribute("highlight-guess", this.rowIndex), a.gameApp = this, e.appendChild(a), e.setAttribute("open", "");
-                  if ([Za, es].includes(this.gameStatus)) {
-                      window.dispatchEvent(new CustomEvent("game-results-opened", {
-                          detail: { stats: a, puzzleId: this.puzzleId, attempts: this.gameStatus === Za ? this.rowIndex : null }
-                      }));
+                      a.toggleAttribute("completed", completed);
+                      if (this.gameStatus === Za && this.rowIndex <= 6) a.setAttribute("highlight-guess", this.rowIndex);
+                      a.gameApp = this;
+                      e.replaceChildren(a);
                   }
+                  e.shadowRoot.querySelector(".content").classList.remove("closing");
+                  e.setAttribute("open", "");
+                  window.dispatchEvent(new CustomEvent("game-results-opened", {
+                      detail: { stats: a }
+                  }));
+                  return a;
               }
           }, {
               key: "showHelpModal",
@@ -1210,7 +1220,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
               value: function() {
                   var e = this;
                   this.shadowRoot.appendChild(Ka.content.cloneNode(!0)), this.$game = this.shadowRoot.querySelector("#game"), this.$board = this.shadowRoot.querySelector("#board"), this.$keyboard = this.shadowRoot.querySelector("game-keyboard"), this.sizeBoard(), this.lastPlayedTs || setTimeout((function() {
-                      return e.showHelpModal()
+                      if (!e.$game.querySelector("game-modal").hasAttribute("open")) e.showHelpModal()
                   }), 100);
                   for (var a = 0; a < 6; a++) {
                       var s = document.createElement("game-row");
@@ -1290,11 +1300,19 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
           key: "connectedCallback",
           value: function() {
               var e = this;
-              this.shadowRoot.appendChild(ts.content.cloneNode(!0)), this.addEventListener("click", (function(a) {
-                  e.shadowRoot.querySelector(".content").classList.add("closing")
-              })), this.shadowRoot.addEventListener("animationend", (function(a) {
-                  "SlideOut" === a.animationName && (e.shadowRoot.querySelector(".content").classList.remove("closing"), e.removeChild(e.firstChild), e.removeAttribute("open"))
-              }))
+              this.shadowRoot.appendChild(ts.content.cloneNode(!0));
+              var overlay = this.shadowRoot.querySelector(".overlay");
+              var content = this.shadowRoot.querySelector(".content");
+              var close = this.shadowRoot.querySelector(".close-icon");
+              overlay.addEventListener("click", function(event) {
+                  if (event.target === overlay || event.composedPath().includes(close)) content.classList.add("closing");
+              });
+              content.addEventListener("animationend", function(event) {
+                  if (event.target !== content || event.animationName !== "SlideOut") return;
+                  content.classList.remove("closing");
+                  e.removeAttribute("open");
+                  e.replaceChildren();
+              });
           }
       }]), t
   }(c(HTMLElement));
@@ -1393,19 +1411,13 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   }
   customElements.define("game-keyboard", ds);
   var cs = document.createElement("template");
-  cs.innerHTML = '\n  <style>\n    .container {\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      justify-content: center;\n      padding: 16px 0; \n    }\n    h1 {\n      font-weight: 700;\n      font-size: 16px;\n      letter-spacing: 0.5px;\n      text-transform: uppercase;\n      text-align: center;\n      margin-bottom: 10px;\n    }\n  \n    #statistics {\n      display: flex;\n      margin-bottom: \n    }\n\n    .statistic-container {\n      flex: 1;\n    }\n\n    .statistic-container .statistic {\n      font-size: 36px;\n      font-weight: 400;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      text-align: center;\n      letter-spacing: 0.05em;\n      font-variant-numeric: proportional-nums;\n    }\n\n    .statistic.timer {\n      font-variant-numeric: initial;\n    }\n\n    .statistic-container .label {\n      font-size: 12px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      text-align: center;\n    }\n\n    #guess-distribution {\n      width: 80%;\n    }\n\n    .graph-container {\n      width: 100%;\n      height: 20px;\n      display: flex;\n      align-items: center;\n      padding-bottom: 4px;\n      font-size: 14px;\n      line-height: 20px;\n    }\n\n    .graph-container .graph {\n      width: 100%;\n      height: 100%;\n      padding-left: 4px;\n    }\n\n    .graph-container .graph .graph-bar {\n      height: 100%;\n      /* Assume no wins */\n      width: 0%;\n      position: relative;\n      background-color: var(--color-absent);\n      display: flex;\n      justify-content: center;\n    }\n\n    .graph-container .graph .graph-bar.highlight {\n      background-color: var(--color-correct);\n    }\n\n    .graph-container .graph .graph-bar.align-right {\n      justify-content: flex-end;\n      padding-right: 8px;\n    }\n\n    .graph-container .graph .num-guesses {\n      font-weight: bold;\n      color: var(--tile-text-color);\n    }\n\n    #statistics,\n    #guess-distribution {\n      padding-bottom: 10px;\n    }\n\n    .footer {\n      display: flex;\n      width: 100%;\n    }\n\n    .countdown {\n      border-right: 1px solid var(--color-tone-1);\n      padding-right: 12px;\n      width: 50%;\n    }\n\n    .share {\n      display: flex;\n      justify-content: center;\n      align-items: center;\n      padding-left: 12px;\n      width: 50%;\n    }\n\n    button#share-button {\n      background-color: var(--key-bg-correct);\n      color: var(--key-evaluated-text-color);\n      font-family: inherit;\n      font-weight: bold;\n      border-radius: 4px;\n      cursor: pointer;\n      border: none;\n      user-select: none;\n      display: flex;\n      justify-content: center;\n      align-items: center;\n      text-transform: uppercase;\n      -webkit-tap-highlight-color: rgba(0,0,0,0.3);\n      width: 80%;\n      font-size: 20px;\n      height: 52px;\n      -webkit-filter: brightness(100%);\n    }\n    button#share-button:hover {\n      opacity: 0.9;\n    }\n    button#share-button game-icon {\n      width: 24px;\n      height: 24px;\n      padding-left: 8px;\n    }\n  </style>\n\n  <div class="container">\n    <h1>Statistiche</h1>\n    <div id="statistics"></div>\n    <h1>Distribuzione dei tentativi</h1>\n    <div id="guess-distribution"></div>\n    <div class="footer">\n      <div class="countdown">\n        <h1>Prossimo PARLE</h1>\n        <div id="timer">\n          <div class="statistic-container">\n            <div class="statistic timer">\n              <countdown-timer></countdown-timer>\n            </div>\n          </div>\n        </div>\n      </div>\n      <div class="share">\n        <button id="share-button">\n          Condividi \n        </button>\n      </div>\n    </div>\n  </div>\n';
+  cs.innerHTML = '\n  <style>\n    .container {\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      justify-content: center;\n      padding: 16px 0; \n    }\n    h1 {\n      font-weight: 700;\n      font-size: 16px;\n      letter-spacing: 0.5px;\n      text-transform: uppercase;\n      text-align: center;\n      margin-bottom: 10px;\n    }\n  \n    #statistics {\n      display: flex;\n      margin-bottom: \n    }\n\n    .statistic-container {\n      flex: 1;\n    }\n\n    .statistic-container .statistic {\n      font-size: 36px;\n      font-weight: 400;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      text-align: center;\n      letter-spacing: 0.05em;\n      font-variant-numeric: proportional-nums;\n    }\n\n    .statistic.timer {\n      font-variant-numeric: initial;\n    }\n\n    .statistic-container .label {\n      font-size: 12px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      text-align: center;\n    }\n\n    #guess-distribution {\n      width: 80%;\n    }\n\n    .graph-container {\n      width: 100%;\n      height: 20px;\n      display: flex;\n      align-items: center;\n      padding-bottom: 4px;\n      font-size: 14px;\n      line-height: 20px;\n    }\n\n    .graph-container .graph {\n      width: 100%;\n      height: 100%;\n      padding-left: 4px;\n    }\n\n    .graph-container .graph .graph-bar {\n      height: 100%;\n      /* Assume no wins */\n      width: 0%;\n      position: relative;\n      background-color: var(--color-absent);\n      display: flex;\n      justify-content: center;\n    }\n\n    .graph-container .graph .graph-bar.highlight {\n      background-color: var(--color-correct);\n    }\n\n    .graph-container .graph .graph-bar.align-right {\n      justify-content: flex-end;\n      padding-right: 8px;\n    }\n\n    .graph-container .graph .num-guesses {\n      font-weight: bold;\n      color: var(--tile-text-color);\n    }\n\n    #statistics,\n    #guess-distribution {\n      padding-bottom: 10px;\n    }\n\n    .footer {\n      display: flex;\n      width: 100%;\n    }\n\n    .countdown {\n      border-right: 1px solid var(--color-tone-1);\n      padding-right: 12px;\n      width: 50%;\n    }\n\n    .share {\n      display: flex;\n      justify-content: center;\n      align-items: center;\n      padding-left: 12px;\n      width: 50%;\n    }\n\n    button#share-button {\n      background-color: var(--key-bg-correct);\n      color: var(--key-evaluated-text-color);\n      font-family: inherit;\n      font-weight: bold;\n      border-radius: 4px;\n      cursor: pointer;\n      border: none;\n      user-select: none;\n      display: flex;\n      justify-content: center;\n      align-items: center;\n      text-transform: uppercase;\n      -webkit-tap-highlight-color: rgba(0,0,0,0.3);\n      width: 80%;\n      font-size: 20px;\n      height: 52px;\n      -webkit-filter: brightness(100%);\n    }\n    button#share-button:hover {\n      opacity: 0.9;\n    }\n    button#share-button game-icon {\n      width: 24px;\n      height: 24px;\n      padding-left: 8px;\n    }\n  </style>\n\n  <div class="container">\n    <h1 id="stats-title">Statistiche</h1>\n    <p id="team-membership" role="status">Non fai parte di una squadra.</p>\n    <div id="statistics"></div>\n    <h1>Distribuzione dei tentativi</h1>\n    <div id="guess-distribution"></div>\n    <div class="footer">\n      <div class="countdown">\n        <h1>Prossimo PARLE</h1>\n        <div id="timer">\n          <div class="statistic-container">\n            <div class="statistic timer">\n              <countdown-timer></countdown-timer>\n            </div>\n          </div>\n        </div>\n      </div>\n      <div class="share">\n        <button id="share-button">\n          Condividi \n        </button>\n      </div>\n    </div>\n  </div>\n';
   cs.content.querySelector("style").textContent += `
-    .team-summary { width: 100%; }
-    .team-summary h2 { font-size: 19px; margin: 0 32px 8px 0; }
-    .team-summary .team-switcher { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
-    .team-summary select { max-width: 100%; padding: 6px; color: inherit; background: var(--modal-content-bg); border: 1px solid var(--color-tone-4); font: inherit; }
-    .team-summary table { border-collapse: collapse; width: 100%; text-align: left; font-size: 14px; }
-    .team-summary caption { font-weight: 700; text-align: left; margin-bottom: 6px; }
-    .team-summary td, .team-summary th { padding: 6px 4px; border-bottom: 1px solid var(--color-tone-4); overflow-wrap: anywhere; }
-    .team-summary .own-result { font-weight: 700; background: var(--color-tone-6); }
-    .team-summary button { color: inherit; background: transparent; padding: 4px 0; border: 0; text-decoration: underline; font: inherit; cursor: pointer; }
-    .personal-stats { width: 100%; margin-top: 16px; }
-    .personal-stats summary { cursor: pointer; }
+    #stats-title { max-width: calc(100% - 48px); overflow-wrap: anywhere; }
+    #team-membership { text-align: center; margin: 0 0 12px; }
+    #statistics { width: 100%; }
+    :host(:not([completed])) .share { display: none; }
+    :host(:not([completed])) .countdown { width: auto; border: 0; }
     :host([team-summary]) .footer { margin-top: 12px; align-items: center; justify-content: space-between; gap: 12px; }
     :host([team-summary]) .countdown, :host([team-summary]) .share { width: auto; padding: 0; border: 0; }
     :host([team-summary]) .countdown h1 { font-size: 12px; text-align: left; }
@@ -1511,18 +1523,21 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
               }
           }, {
               key: "showTeamResults",
-              value: function(panel) {
-                  if (this.hasAttribute("team-summary")) return;
-                  var container = this.shadowRoot.querySelector(".container");
-                  var statistics = this.shadowRoot.getElementById("statistics");
-                  var distribution = this.shadowRoot.getElementById("guess-distribution");
-                  var personal = document.createElement("details");
-                  var heading = document.createElement("summary");
-                  personal.className = "personal-stats";
-                  heading.textContent = "Statistiche personali";
-                  personal.append(heading, statistics.previousElementSibling, statistics, distribution.previousElementSibling, distribution);
-                  container.prepend(panel, personal);
-                  this.setAttribute("team-summary", "");
+              value: function(panel, teamName) {
+                  var root = this.shadowRoot;
+                  var membership = root.getElementById("team-membership");
+                  root.getElementById("stats-title").textContent = teamName ? "Statistiche · " + teamName : "Statistiche";
+                  membership.textContent = teamName ? "Fai parte della squadra «" + teamName + "»." : "Non fai parte di una squadra.";
+                  this.toggleAttribute("team-summary", Boolean(teamName));
+                  if (!panel) return;
+                  if (!root.querySelector("link[data-team-css]")) {
+                      var stylesheet = document.createElement("link");
+                      stylesheet.rel = "stylesheet";
+                      stylesheet.href = "teams.css";
+                      stylesheet.dataset.teamCss = "";
+                      root.prepend(stylesheet);
+                  }
+                  if (panel.parentNode !== membership.parentNode) membership.after(panel);
               }
           }]), t
       }(c(HTMLElement));

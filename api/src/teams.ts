@@ -161,22 +161,36 @@ export async function leaveTeam(player: Player, id: string) {
   });
 }
 
-export function scoreMembers(rows: Array<{ player_id: Buffer; nickname: string; puzzle_id: string | null; attempts: number | null }>, puzzleId: string, reveal: boolean, viewer?: Player) {
-  const members = new Map<string, { nickname: string; played: boolean; attempts: number | null; points: number; rank: number; isYou: boolean }>();
-  const viewerKey = viewer?.id.toString("hex");
-  for (const row of rows) {
-    const key = row.player_id.toString("hex");
-    let member = members.get(key);
-    if (!member) {
-      member = { nickname: row.nickname, played: false, attempts: null, points: 0, rank: 0, isYou: key === viewerKey };
-      members.set(key, member);
-    }
-    if (row.puzzle_id === puzzleId) { member.played = true; if (reveal) member.attempts = row.attempts; }
-    if (row.puzzle_id && (reveal || row.puzzle_id !== puzzleId) && row.attempts !== null) member.points += 7 - row.attempts;
-  }
-  const ranked = [...members.values()].sort((first, second) => second.points - first.points || first.nickname.localeCompare(second.nickname));
-  ranked.forEach((member, index) => { member.rank = index > 0 && member.points === ranked[index - 1].points ? ranked[index - 1].rank : index + 1; });
-  return ranked;
+type StandingRow = {
+  player_id: Buffer;
+  nickname: string;
+  played: boolean;
+  attempts: number | null;
+  last_puzzle_id: string | null;
+  last_attempts: number | null;
+  weekly_points: number;
+  all_time_points: number;
+};
+
+function rankMembers(rows: StandingRow[], viewer: Player, period: "weekly_points" | "all_time_points", reveal: boolean) {
+  const sorted = rows.slice().sort((first, second) => second[period] - first[period] || first.nickname.localeCompare(second.nickname));
+  let rank = 0;
+  return sorted.map((row, index) => {
+    if (!index || row[period] !== sorted[index - 1][period]) rank = index + 1;
+    return {
+      nickname: row.nickname,
+      played: Boolean(row.played),
+      attempts: reveal ? row.attempts : null,
+      points: row[period],
+      rank,
+      isYou: row.player_id.equals(viewer.id),
+      lastResult: row.last_puzzle_id && {
+        puzzleId: row.last_puzzle_id,
+        attempts: row.last_attempts,
+        points: row.last_attempts === null ? 0 : 7 - row.last_attempts,
+      },
+    };
+  });
 }
 
 export async function teamDetails(player: Player, id: string, now = new Date(), requestedPuzzleId?: string) {
@@ -197,16 +211,38 @@ export async function teamDetails(player: Player, id: string, now = new Date(), 
     const result = await request.query(`
       SELECT t.id, t.name FROM dbo.Teams t JOIN dbo.Members m ON m.team_id=t.id
       WHERE t.id=@team AND m.player_id=@player;
-      SELECT 1 AS played FROM dbo.Results WHERE player_id=@player AND puzzle_id=@challenge;
-      SELECT m.player_id, p.nickname, CONVERT(varchar(10), r.puzzle_id, 23) AS puzzle_id, r.attempts
+      DECLARE @reveal bit = 0;
+      IF EXISTS (SELECT 1 FROM dbo.Results WHERE player_id=@player AND puzzle_id=@challenge) SET @reveal = 1;
+      SELECT @reveal AS reveal;
+      SELECT m.player_id, p.nickname, CAST(CASE WHEN current_result.puzzle_id IS NULL THEN 0 ELSE 1 END AS bit) AS played,
+        current_result.attempts, CONVERT(varchar(10), latest.puzzle_id, 23) AS last_puzzle_id, latest.attempts AS last_attempts,
+        COALESCE(totals.weekly_points, 0) AS weekly_points, COALESCE(totals.all_time_points, 0) AS all_time_points
       FROM dbo.Members m JOIN dbo.Profiles p ON p.player_id=m.player_id
-      LEFT JOIN dbo.Results r ON r.player_id=m.player_id
-        AND r.created_at > m.joined_at AND r.puzzle_id BETWEEN @monday AND @challenge
+      LEFT JOIN dbo.Results current_result ON current_result.player_id=m.player_id
+        AND current_result.puzzle_id=@challenge AND current_result.created_at > m.joined_at
+      OUTER APPLY (
+        SELECT TOP (1) r.puzzle_id, r.attempts FROM dbo.Results r
+        WHERE r.player_id=m.player_id AND r.created_at > m.joined_at AND r.puzzle_id <= @challenge
+          AND (@reveal=1 OR r.puzzle_id < @challenge)
+        ORDER BY r.puzzle_id DESC
+      ) latest
+      OUTER APPLY (
+        SELECT SUM(CASE WHEN r.puzzle_id >= @monday THEN 7 - r.attempts END) AS weekly_points,
+          SUM(7 - r.attempts) AS all_time_points
+        FROM dbo.Results r
+        WHERE r.player_id=m.player_id AND r.created_at > m.joined_at AND r.puzzle_id <= @challenge
+          AND (@reveal=1 OR r.puzzle_id < @challenge)
+      ) totals
       WHERE m.team_id=@team AND EXISTS (SELECT 1 FROM dbo.Members viewer WHERE viewer.team_id=@team AND viewer.player_id=@player);`);
     const sets = result.recordsets as sql.IRecordSet<unknown>[];
     const team = sets[0][0];
     if (!team) throw new TeamError(403, "forbidden");
-    const reveal = sets[1].length > 0;
-    return { team, today, puzzleId, reveal, members: scoreMembers(sets[2] as Parameters<typeof scoreMembers>[0], puzzleId, reveal, player) };
+    const reveal = Boolean((sets[1][0] as { reveal: boolean } | undefined)?.reveal);
+    const rows = sets[2] as sql.IRecordSet<StandingRow>;
+    return {
+      team, today, puzzleId, reveal,
+      members: rankMembers(rows, player, "weekly_points", reveal),
+      allTimeMembers: rankMembers(rows, player, "all_time_points", reveal),
+    };
   });
 }
