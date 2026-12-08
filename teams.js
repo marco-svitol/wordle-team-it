@@ -23,9 +23,11 @@
 
   function show(message) { status.textContent = message; }
   function configured() { return config && ["API_BASE_URL", "ENTRA_EXTERNAL_TENANT_ID", "ENTRA_AUTHORITY", "SPA_CLIENT_ID", "API_SCOPE", "SPA_REDIRECT_URI"].every(function (key) { return !!config[key]; }); }
-  function accountKey() {
-    var claims = account && account.idTokenClaims;
-    return claims && claims.tid && claims.oid ? claims.tid.toLowerCase() + ":" + claims.oid.toLowerCase() : null;
+  function accountKey(candidate = account) {
+    var claims = candidate && candidate.idTokenClaims;
+    if (!claims || typeof claims.tid !== "string" || typeof claims.oid !== "string" || !claims.oid) return null;
+    var tenant = claims.tid.toLowerCase();
+    return tenant === config.ENTRA_EXTERNAL_TENANT_ID.toLowerCase() ? tenant + ":" + claims.oid.toLowerCase() : null;
   }
   function loadMsal() {
     if (window.msal) return Promise.resolve();
@@ -46,15 +48,19 @@
       client = new msal.PublicClientApplication({ auth: { clientId: config.SPA_CLIENT_ID, authority: config.ENTRA_AUTHORITY, redirectUri: config.SPA_REDIRECT_URI }, cache: { cacheLocation: "sessionStorage" } });
       await client.initialize();
       var response = await client.handleRedirectPromise();
-      var selected = response && response.account || client.getActiveAccount() || client.getAllAccounts()[0] || null;
-      var claims = selected && selected.idTokenClaims;
-      if (selected && (!claims || !claims.tid || !claims.oid || claims.tid.toLowerCase() !== config.ENTRA_EXTERNAL_TENANT_ID.toLowerCase())) {
-        account = null;
-        client.setActiveAccount(null);
-        throw new Error("Account non valido per questo tenant");
+      if (response && response.account) {
+        account = accountKey(response.account) ? response.account : null;
+      } else {
+        var active = client.getActiveAccount();
+        if (accountKey(active)) {
+          account = active;
+        } else {
+          var cachedPlayers = client.getAllAccounts().filter(candidate => accountKey(candidate));
+          // With no valid active account, only resume an unambiguous cached session.
+          account = cachedPlayers.length === 1 ? cachedPlayers[0] : null;
+        }
       }
-      account = selected;
-      if (account) client.setActiveAccount(account);
+      client.setActiveAccount(account);
     })().catch(function (error) { initPromise = null; throw error; });
     return initPromise;
   }
