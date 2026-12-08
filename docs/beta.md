@@ -15,6 +15,12 @@ squadra e mittente e di scegliere se partecipare. La chiave del browser
 resta separata dal link. Cancellare lo spazio locale del sito o passare
 a un altro browser fa perdere la partecipazione associata alla chiave.
 
+Squadre apre direttamente la classifica della squadra corrente. Ogni
+partecipante può creare o raggiungere una squadra alla volta. Se il
+fondatore lascia, gli inviti precedenti scadono e il primo membro ancora
+presente diventa il responsabile. Le appartenenze preesistenti restano
+visibili finché il giocatore decide quali lasciare.
+
 ## Reset della beta e deploy
 
 La migrazione **002_accountless** elimina i profili, le squadre, gli
@@ -42,6 +48,11 @@ applica le migrazioni e riassegna i permessi SQL all'identità della
 Function. Dopo l'esecuzione, verificare che la regola sia stata rimossa.
 Se lo script segnala un errore di rimozione, usare il nome della regola
 che scrive in output per rimuoverla da Azure.
+
+Per abilitare l'uscita da una squadra su un database già aggiornato,
+rieseguire **sql/admin-release.sh** prima di pubblicare l'API. Il comando
+aggiunge i permessi di uscita, revoca inviti e passaggio di responsabilità.
+Le migrazioni già registrate vengono saltate.
 
 1. Eseguire **API beta** e verificare la risposta di GET /api/health.
 2. Eseguire **Frontend Pages**. Lasciare **API_BASE_URL** vuota per

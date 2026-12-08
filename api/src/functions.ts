@@ -2,7 +2,7 @@ import { app, type HttpRequest, type HttpResponseInit } from "@azure/functions";
 import { authenticate, AuthenticationError, type Player } from "./auth";
 import { SqlUnavailableError } from "./database";
 import { saveResult, validResult } from "./results";
-import { acceptInvite, createInvite, createTeam, listTeams, previewInvite, teamDetails, TeamError } from "./teams";
+import { acceptInvite, createInvite, createTeam, leaveTeam, listTeams, previewInvite, teamDetails, TeamError } from "./teams";
 
 type TeamAction = (player: Player, request: HttpRequest) => Promise<unknown>;
 function apiHandler(action: (request: HttpRequest) => Promise<unknown>) {
@@ -73,6 +73,10 @@ app.http("team", {
   methods: ["GET"], authLevel: "anonymous", route: "teams/{id}",
   handler: teamHandler(async (player, request) =>
     teamDetails(player, request.params.id, undefined, request.query.get("puzzleId") ?? undefined)),
+});
+app.http("leaveTeam", {
+  methods: ["DELETE"], authLevel: "anonymous", route: "teams/{id}/membership",
+  handler: teamHandler(async (player, request) => leaveTeam(player, request.params.id)),
 });
 app.http("invite", {
   methods: ["POST"], authLevel: "anonymous", route: "teams/{id}/invites",

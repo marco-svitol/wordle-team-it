@@ -4,7 +4,7 @@ import type { Player } from "./auth";
 import { withDatabase } from "./database";
 
 const calendar: { puzzleId(date: Date | number): string; index(id: string): number } = require("./calendar.js");
-const teamLimit = 5;
+const teamLimit = 1;
 export class TeamError extends Error {
   constructor(public status: number, public code: string) { super(code); }
 }
@@ -21,7 +21,7 @@ function teamId(value: unknown): string {
 }
 // Take the player's profile lock before checking or changing their memberships.
 const lockedProfile = `SELECT 1 FROM dbo.Profiles WITH (UPDLOCK, HOLDLOCK) WHERE player_id=@player`;
-const hasTeamCapacity = `(SELECT COUNT(*) FROM dbo.Members WHERE player_id=@player) < @teamLimit`;
+const hasMembership = `EXISTS (SELECT 1 FROM dbo.Members WHERE player_id=@player)`;
 
 const prepareProfile = `IF NOT EXISTS (${lockedProfile}) BEGIN
   IF @nickname IS NULL SET @outcome = 'profile_required';
@@ -34,8 +34,10 @@ export async function listTeams(player: Player) {
       CASE WHEN t.owner_id=@player THEN 1 ELSE 0 END AS owner
       FROM dbo.Members m JOIN dbo.Teams t ON t.id=m.team_id
       JOIN dbo.Profiles p ON p.player_id=m.player_id
-      WHERE m.player_id=@player ORDER BY t.name;`);
-    return { teams: result.recordset, teamLimit };
+      WHERE m.player_id=@player ORDER BY t.name;
+      SELECT nickname FROM dbo.Profiles WHERE player_id=@player;`);
+    const sets = result.recordsets as sql.IRecordSet<{ nickname: string }>[];
+    return { teams: sets[0], teamLimit, nickname: sets[1][0]?.nickname ?? null };
   });
 }
 
@@ -43,20 +45,23 @@ export async function createTeam(player: Player, value: unknown, nickname: unkno
   const name = text(value, 80), id = requestId === undefined ? randomUUID() : teamId(requestId);
   return withDatabase(async pool => {
     const result = await identity(pool.request(), player)
-      .input("team", sql.UniqueIdentifier, id).input("name", sql.NVarChar(80), name).input("teamLimit", sql.Int, teamLimit)
+      .input("team", sql.UniqueIdentifier, id).input("name", sql.NVarChar(80), name)
       .input("nickname", sql.NVarChar(40), nickname === undefined ? null : text(nickname, 40))
       .query(`SET XACT_ABORT ON; BEGIN TRANSACTION;
-        DECLARE @outcome varchar(18) = 'created';
+        DECLARE @outcome varchar(24) = 'created';
         DECLARE @savedName nvarchar(80);
         ${prepareProfile}
         IF @outcome = 'created' BEGIN
-          SELECT @savedName=name FROM dbo.Teams WHERE id=@team AND owner_id=@player;
+          SELECT @savedName=t.name FROM dbo.Teams t JOIN dbo.Members m ON m.team_id=t.id
+          WHERE t.id=@team AND t.owner_id=@player AND m.player_id=@player;
           IF @savedName IS NULL BEGIN
-            IF ${hasTeamCapacity} BEGIN
+            IF ${hasMembership} SET @outcome = 'team_limit_reached';
+            ELSE IF EXISTS (SELECT 1 FROM dbo.Teams WHERE id=@team) SET @outcome = 'team_creation_conflict';
+            ELSE BEGIN
               INSERT dbo.Teams (id, name, owner_id) VALUES (@team, @name, @player);
               INSERT dbo.Members (team_id, player_id) VALUES (@team, @player);
               SET @savedName = @name;
-            END ELSE SET @outcome = 'team_limit_reached';
+            END;
           END;
         END;
         COMMIT TRANSACTION; SELECT @outcome AS outcome, @savedName AS name;`);
@@ -72,11 +77,14 @@ export async function createInvite(player: Player, id: string) {
   const hash = createHash("sha256").update(token).digest();
   return withDatabase(async pool => {
     const result = await identity(pool.request(), player).input("team", sql.UniqueIdentifier, id).input("hash", sql.VarBinary(32), hash)
-      .query(`INSERT dbo.Invites (token_hash, team_id, expires_at)
-        SELECT @hash, id, DATEADD(day, 7, SYSUTCDATETIME()) FROM dbo.Teams
-        WHERE id=@team AND owner_id=@player
-          AND EXISTS (SELECT 1 FROM dbo.Members WHERE team_id=@team AND player_id=@player);
-        SELECT @@ROWCOUNT AS inserted;`);
+      .query(`SET XACT_ABORT ON; BEGIN TRANSACTION;
+        DECLARE @owner binary(32), @inserted bit = 0;
+        SELECT @owner=owner_id FROM dbo.Teams WITH (UPDLOCK, HOLDLOCK) WHERE id=@team;
+        IF @owner=@player AND EXISTS (SELECT 1 FROM dbo.Members WHERE team_id=@team AND player_id=@player) BEGIN
+          INSERT dbo.Invites (token_hash, team_id, expires_at) VALUES (@hash, @team, DATEADD(day, 7, SYSUTCDATETIME()));
+          SET @inserted = 1;
+        END;
+        COMMIT TRANSACTION; SELECT @inserted AS inserted;`);
     if (!result.recordset[0].inserted) throw new TeamError(403, "forbidden");
     return { token };
   });
@@ -94,7 +102,8 @@ export async function previewInvite(value: unknown) {
       SELECT t.id, t.name, p.nickname AS inviter FROM dbo.Invites i
       JOIN dbo.Teams t ON t.id=i.team_id
       JOIN dbo.Profiles p ON p.player_id=t.owner_id
-      WHERE i.token_hash=@hash AND i.expires_at > SYSUTCDATETIME();`);
+      WHERE i.token_hash=@hash AND i.expires_at > SYSUTCDATETIME()
+        AND EXISTS (SELECT 1 FROM dbo.Members m WHERE m.team_id=t.id AND m.player_id=t.owner_id);`);
     const invite = result.recordset[0];
     if (!invite) throw new TeamError(404, "invalid_invite");
     return { id: invite.id, name: invite.name, inviter: invite.inviter };
@@ -106,25 +115,49 @@ export async function acceptInvite(player: Player, value: unknown, confirmed: un
   const hash = inviteHash(value);
   return withDatabase(async pool => {
     const result = await identity(pool.request(), player).input("hash", sql.VarBinary(32), hash)
-      .input("teamLimit", sql.Int, teamLimit)
       .input("nickname", sql.NVarChar(40), nickname === undefined ? null : text(nickname, 40))
       .query(`SET XACT_ABORT ON; BEGIN TRANSACTION;
       DECLARE @team uniqueidentifier;
+      DECLARE @owner binary(32);
       DECLARE @outcome varchar(18) = 'accepted';
-      SELECT @team=team_id FROM dbo.Invites WITH (UPDLOCK, HOLDLOCK) WHERE token_hash=@hash AND expires_at > SYSUTCDATETIME();
+      SELECT @team=team_id FROM dbo.Invites WHERE token_hash=@hash AND expires_at > SYSUTCDATETIME();
       IF @team IS NOT NULL BEGIN
         ${prepareProfile}
-        IF @outcome = 'accepted' AND NOT EXISTS (SELECT 1 FROM dbo.Members WITH (UPDLOCK, HOLDLOCK) WHERE team_id=@team AND player_id=@player) BEGIN
-          IF ${hasTeamCapacity}
+        SELECT @owner=owner_id FROM dbo.Teams WITH (UPDLOCK, HOLDLOCK) WHERE id=@team;
+        IF NOT EXISTS (SELECT 1 FROM dbo.Invites WHERE token_hash=@hash AND expires_at > SYSUTCDATETIME())
+          OR NOT EXISTS (SELECT 1 FROM dbo.Members WHERE team_id=@team AND player_id=@owner) SET @team=NULL;
+        ELSE IF @outcome = 'accepted' AND NOT EXISTS (SELECT 1 FROM dbo.Members WHERE team_id=@team AND player_id=@player) BEGIN
+          IF NOT ${hasMembership}
             INSERT dbo.Members (team_id, player_id) VALUES (@team, @player);
           ELSE SET @outcome = 'team_limit_reached';
         END;
       END;
-      COMMIT TRANSACTION; SELECT @team AS id, @outcome AS outcome;`);
+      IF @team IS NULL ROLLBACK TRANSACTION; ELSE COMMIT TRANSACTION;
+      SELECT @team AS id, @outcome AS outcome;`);
     const invite = result.recordset[0];
     if (!invite.id) throw new TeamError(404, "invalid_invite");
     if (invite.outcome !== "accepted") throw new TeamError(409, invite.outcome);
     return { id: invite.id };
+  });
+}
+
+export async function leaveTeam(player: Player, id: string) {
+  id = teamId(id);
+  return withDatabase(async pool => {
+    await identity(pool.request(), player).input("team", sql.UniqueIdentifier, id).query(`
+      SET XACT_ABORT ON; BEGIN TRANSACTION;
+      DECLARE @owner binary(32), @successor binary(32);
+      IF EXISTS (${lockedProfile}) BEGIN
+        SELECT @owner=owner_id FROM dbo.Teams WITH (UPDLOCK, HOLDLOCK) WHERE id=@team;
+        DELETE FROM dbo.Members WHERE team_id=@team AND player_id=@player;
+        IF @@ROWCOUNT = 1 AND @owner=@player BEGIN
+          DELETE FROM dbo.Invites WHERE team_id=@team;
+          SELECT TOP (1) @successor=player_id FROM dbo.Members WHERE team_id=@team ORDER BY joined_at, player_id;
+          IF @successor IS NOT NULL UPDATE dbo.Teams SET owner_id=@successor WHERE id=@team;
+        END;
+      END;
+      COMMIT TRANSACTION;`);
+    return { id };
   });
 }
 
