@@ -52,6 +52,19 @@ pubblici: non inserire segreti o credenziali nel frontend. MSAL Browser viene
 caricato da jsDelivr con versione fissata e controllo di integrita e usa
 Authorization Code con PKCE.
 
+Per mostrare una guida anche nella pagina ospitata da Entra, nel tenant
+External aprire **Company branding → Default sign-in experience →
+Sign-in form → Sign-in page text**. Per esempio:
+
+```text
+Dopo aver confermato il codice, attendi il ritorno al gioco.
+Se il reindirizzamento non si completa, [riapri Wordle Team IT](https://marco-svitol.github.io/wordle-team-it/).
+```
+
+Il testo di Entra vale per le schermate di accesso e registrazione. Quando
+il browser torna al gioco, Squadre mostra l'avanzamento e propone un link
+in una nuova scheda se l'accesso tarda o fallisce.
+
 ## Locale
 
 Servono Node.js 22, Azure Functions Core Tools v4 e Azurite. Eseguire
@@ -126,7 +139,11 @@ connessione gia autorizzata, dopo `az login` e con `SQL_SERVER_FQDN` e
    resta solo gioco singolo, se sono parziali il build fallisce. GitHub Pages
    deve usare Actions e l'environment `github-pages` deve essere autorizzato.
 4. Verificare `/api/health` senza SQL, poi login External ID, creazione,
-   invito dopo redirect, controlli fra utenti e classifica. Fermare o lasciare
+   controlli fra utenti e classifica. Con due account provare un invito
+   dopo il redirect: il nome della squadra e il nickname di chi invita
+   devono comparire prima di scegliere se accettare o rifiutare. Il nuovo
+   giocatore deve salvare il nickname prima di poter accettare. Verificare
+   che rifiutare non aggiunga il giocatore alla squadra. Fermare o lasciare
    sospendere SQL, verificare il 503 e il risultato pendente, riattivare SQL e
    verificare il reinvio senza duplicati. Provare anche un retry identico dopo
    la finestra, un risultato scaduto non registrato e invii concorrenti.

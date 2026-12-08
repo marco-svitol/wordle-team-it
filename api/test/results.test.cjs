@@ -13,6 +13,20 @@ test("SQL unavailable returns a temporary API error", async () => {
   assert.equal(response.status, 503);
   assert.equal(response.jsonBody.error, "sql_unavailable");
 });
+test("publishing a result for a new player requires a nickname", async () => {
+  const handler = resultHandler({
+    authenticate: async () => ({ tenantId: "tenant", objectId: "object" }),
+    saveResult: async () => "profile_required",
+  });
+  const request = new HttpRequest({
+    method: "POST",
+    url: "http://localhost/api/results",
+    body: { string: JSON.stringify({ puzzleId: "2024-06-01", attempts: 3 }) },
+  });
+  const response = await handler(request);
+  assert.equal(response.status, 409);
+  assert.deepEqual(response.jsonBody, { error: "profile_required" });
+});
 test("health succeeds independently of SQL", async () => {
   assert.equal((await healthHandler()).status, 200);
 });

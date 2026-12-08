@@ -1,6 +1,7 @@
 (function () {
   "use strict";
   var config = window.TEAM_CONFIG, account = null, client = null, initPromise = null, syncing = false, syncAgain = false;
+  var profileReady = null, pendingInvitation = null, updatePromise = null;
   var invitationKey = "teamInvite.v1";
   var params = new URL(location.href);
   var token = params.searchParams.get("invite");
@@ -11,21 +12,77 @@
   }
   var dialog = document.createElement("dialog");
   dialog.className = "team-dialog";
-  dialog.innerHTML = '<header><h2>Squadre</h2><button class="secondary close" aria-label="Chiudi">&times;</button></header><main><p class="status" role="status" aria-live="polite"></p><div class="actions"><button data-action="login">Accedi</button><button class="secondary" data-action="logout" hidden>Esci</button><button class="secondary" data-action="sync" hidden>Riprova sincronizzazione</button><button class="secondary" data-action="submit" hidden>Invia risultato</button></div><div class="signed" hidden><h3>Profilo</h3><form id="nickname"><input name="nickname" maxlength="40" placeholder="Nickname" aria-label="Nickname" required><button>Salva</button></form><h3>Le tue squadre</h3><p class="team-limit" aria-live="polite"></p><form id="create"><input name="name" maxlength="80" placeholder="Nome squadra" aria-label="Nome squadra" required><button>Crea</button></form><ul class="teams"></ul><section class="details"></section></div></main>';
+  dialog.setAttribute("aria-labelledby", "teams-title");
+  dialog.innerHTML = `
+    <header><h2 id="teams-title">Squadre</h2><button class="secondary close" aria-label="Chiudi">&times;</button></header>
+    <main>
+      <p class="status" role="status" hidden></p>
+      <a class="sign-in-recovery" target="_blank" rel="noopener" hidden>Riapri il gioco in una nuova scheda</a>
+      <button data-action="login" hidden>Accedi</button>
+      <section class="invitation" aria-labelledby="team-invite-heading" hidden>
+        <h3 id="team-invite-heading">Invito a una squadra</h3>
+        <p class="invite-summary"></p>
+        <p class="invite-help" hidden>Scegli un nickname per poter accettare.</p>
+        <div class="actions">
+          <button data-action="accept-invite">Accetta invito</button>
+          <button class="secondary" data-action="decline-invite">Rifiuta invito</button>
+        </div>
+      </section>
+      <section class="profile" hidden>
+        <h3 class="profile-heading">Il tuo profilo</h3>
+        <p class="profile-help" hidden>Il nickname verrà mostrato ai membri delle tue squadre.</p>
+        <form id="nickname">
+          <input name="nickname" maxlength="40" placeholder="Nickname" aria-label="Nickname" required>
+          <button>Salva nickname</button>
+        </form>
+      </section>
+      <section class="signed" hidden>
+        <h3>Le tue squadre</h3>
+        <p class="team-limit" aria-live="polite"></p>
+        <form id="create">
+          <input name="name" maxlength="80" placeholder="Nome squadra" aria-label="Nome squadra" required>
+          <button>Crea squadra</button>
+        </form>
+        <ul class="teams"></ul>
+        <section class="details"></section>
+        <p class="result-status" role="status" hidden></p>
+        <div class="actions">
+          <button class="secondary" data-action="submit" hidden>Condividi il risultato</button>
+          <button class="secondary" data-action="retry-result" hidden>Riprova a inviare il risultato</button>
+        </div>
+      </section>
+    </main>
+    <footer hidden><button class="secondary" data-action="logout">Esci</button></footer>`;
   document.body.appendChild(dialog);
   var status = dialog.querySelector(".status"), list = dialog.querySelector(".teams"), details = dialog.querySelector(".details");
   var teamCount = dialog.querySelector(".team-limit"), createForm = dialog.querySelector("#create");
+  var nicknameForm = dialog.querySelector("#nickname");
+  var invitation = dialog.querySelector(".invitation"), acceptButton = dialog.querySelector('[data-action="accept-invite"]');
+  var declineButton = dialog.querySelector('[data-action="decline-invite"]');
+  var loginButton = dialog.querySelector('[data-action="login"]'), signInRecovery = dialog.querySelector(".sign-in-recovery");
+  var resultStatus = dialog.querySelector(".result-status"), submitButton = dialog.querySelector('[data-action="submit"]');
+  var retryResult = dialog.querySelector('[data-action="retry-result"]');
   var openButton = document.createElement("button");
   openButton.className = "team-open";
   openButton.style.cssText = "background:none;border:0;cursor:pointer;color:var(--color-tone-1);font:inherit;font-weight:bold;padding:4px";
   openButton.textContent = "Squadre";
   document.querySelector("game-app").shadowRoot.querySelector("header .menu:last-child").prepend(openButton);
 
-  function show(message) { status.textContent = message; }
+  function show(message) { status.textContent = message; status.hidden = !message; }
+  function showResult(message) { resultStatus.textContent = message; resultStatus.hidden = !message; }
+  function showSignInRecovery() {
+    var url = new URL(config.SPA_REDIRECT_URI);
+    var invite = sessionStorage.getItem(invitationKey);
+    if (invite) url.searchParams.set("invite", invite);
+    signInRecovery.href = url.href;
+    signInRecovery.hidden = false;
+  }
   function configured() { return config && ["API_BASE_URL", "ENTRA_EXTERNAL_TENANT_ID", "ENTRA_AUTHORITY", "SPA_CLIENT_ID", "API_SCOPE", "SPA_REDIRECT_URI"].every(function (key) { return !!config[key]; }); }
-  function accountKey() {
-    var claims = account && account.idTokenClaims;
-    return claims && claims.tid && claims.oid ? claims.tid.toLowerCase() + ":" + claims.oid.toLowerCase() : null;
+  function accountKey(candidate = account) {
+    var claims = candidate && candidate.idTokenClaims;
+    if (!claims || typeof claims.tid !== "string" || typeof claims.oid !== "string" || !claims.oid) return null;
+    var tenant = claims.tid.toLowerCase();
+    return tenant === config.ENTRA_EXTERNAL_TENANT_ID.toLowerCase() ? tenant + ":" + claims.oid.toLowerCase() : null;
   }
   function loadMsal() {
     if (window.msal) return Promise.resolve();
@@ -46,15 +103,19 @@
       client = new msal.PublicClientApplication({ auth: { clientId: config.SPA_CLIENT_ID, authority: config.ENTRA_AUTHORITY, redirectUri: config.SPA_REDIRECT_URI }, cache: { cacheLocation: "sessionStorage" } });
       await client.initialize();
       var response = await client.handleRedirectPromise();
-      var selected = response && response.account || client.getActiveAccount() || client.getAllAccounts()[0] || null;
-      var claims = selected && selected.idTokenClaims;
-      if (selected && (!claims || !claims.tid || !claims.oid || claims.tid.toLowerCase() !== config.ENTRA_EXTERNAL_TENANT_ID.toLowerCase())) {
-        account = null;
-        client.setActiveAccount(null);
-        throw new Error("Account non valido per questo tenant");
+      if (response && response.account) {
+        account = accountKey(response.account) ? response.account : null;
+      } else {
+        var active = client.getActiveAccount();
+        if (accountKey(active)) {
+          account = active;
+        } else {
+          var cachedPlayers = client.getAllAccounts().filter(candidate => accountKey(candidate));
+          // With no valid active account, only resume an unambiguous cached session.
+          account = cachedPlayers.length === 1 ? cachedPlayers[0] : null;
+        }
       }
-      account = selected;
-      if (account) client.setActiveAccount(account);
+      client.setActiveAccount(account);
     })().catch(function (error) { initPromise = null; throw error; });
     return initPromise;
   }
@@ -70,9 +131,11 @@
   }
   function message(error) {
     if (error.message === "team_limit_reached") return "Hai raggiunto il limite di squadre per giocatore.";
-    if (error.status === 503 || error.name === "TypeError" || error.name === "TimeoutError") return "Servizio temporaneamente non disponibile. I risultati pendenti sono conservati.";
+    if (error.message === "profile_required") return "Scegli un nickname per continuare.";
+    if (error.message === "invalid_invite") return "Questo invito non è valido o è scaduto.";
+    if (error.status === 503 || error.name === "TypeError" || error.name === "TimeoutError") return "Servizio temporaneamente non disponibile. Riprova tra poco.";
     if (error.status === 401 || error.name === "InteractionRequiredAuthError") return "Accesso scaduto: accedi nuovamente.";
-    return error.message || "Errore di sincronizzazione";
+    return error.message || "Si è verificato un errore.";
   }
   function pendingMessage(items) {
     var expired = items.filter(function (item) { return item.status === "expired"; }).length;
@@ -83,21 +146,25 @@
     if (old) return "Un risultato potrebbe essere scaduto; riprova per verificarlo.";
     if (items.some(function (item) { return item.error === "sql_unavailable" || item.error === "unavailable"; })) return "Servizio temporaneamente non disponibile. I risultati pendenti sono conservati.";
     if (items.some(function (item) { return item.error; })) return "Errore di sincronizzazione. I risultati pendenti sono conservati.";
-    return items.length ? items.length + " risultato/i in attesa di sincronizzazione." : "Risultati sincronizzati.";
+    return items.length ? "Hai risultati in attesa di invio." : "";
   }
   async function sync() {
     if (!accountKey()) return;
     if (syncing) { syncAgain = true; return; }
     syncing = true;
     try {
+      if (profileReady === null) await loadProfile();
+      if (!profileReady) return;
+      var hadPending = PendingResults.read(localStorage).some(function (item) { return item.account === accountKey() && item.status === "pending"; });
       var items = await PendingResults.flush(localStorage, accountKey(), async function (result) {
         try { await api("/results", "POST", result); return { status: 200 }; }
         catch (error) { return { status: error.status || 0, error: error.message }; }
       });
-      show(pendingMessage(items));
+      retryResult.hidden = !items.some(function (item) { return item.status === "pending" && item.error; });
+      if (items.length || hadPending) showResult(pendingMessage(items) || "Risultato condiviso con le tue squadre.");
     } finally {
       syncing = false;
-      if (syncAgain) { syncAgain = false; sync().catch(function (error) { show(message(error)); }); }
+      if (syncAgain) { syncAgain = false; sync().catch(function (error) { showResult(message(error)); }); }
     }
   }
   async function refresh() {
@@ -143,42 +210,154 @@
     });
     table.appendChild(tbody); details.appendChild(table);
   }
-  async function update() {
-    await initialize();
-    dialog.querySelector('[data-action="login"]').hidden = !!account;
-    dialog.querySelector('[data-action="logout"]').hidden = !account;
-    dialog.querySelector('[data-action="sync"]').hidden = !account;
-    dialog.querySelector('[data-action="submit"]').hidden = !account || !["WIN", "FAIL"].includes(document.querySelector("game-app").gameStatus);
-    dialog.querySelector(".signed").hidden = !account;
-    if (!account) { show(sessionStorage.getItem(invitationKey) ? "Accedi per accettare l'invito." : "Accedi per usare le squadre."); return; }
-    var invite = sessionStorage.getItem(invitationKey);
-    if (invite) {
-      try {
-        await api("/invites/accept", "POST", { token: invite });
-        sessionStorage.removeItem(invitationKey);
-      } catch (error) {
-        if (error.message !== "team_limit_reached") throw error;
-        await refresh();
-        show("Invito non accettato. " + message(error));
-        return;
-      }
-    }
-    await sync();
-    await refresh();
+  function updateSubmitButton() {
+    submitButton.hidden = !profileReady || !["WIN", "FAIL"].includes(document.querySelector("game-app").gameStatus);
   }
-  openButton.onclick = function () { dialog.showModal(); update().catch(function (error) { show(message(error)); }); };
+  function showProfile(nickname) {
+    profileReady = Boolean(nickname);
+    dialog.querySelector(".profile").hidden = false;
+    dialog.querySelector(".profile-heading").textContent = profileReady ? "Il tuo profilo" : "Scegli un nickname";
+    dialog.querySelector(".profile-help").hidden = profileReady;
+    nicknameForm.elements.nickname.value = nickname || "";
+    dialog.querySelector(".signed").hidden = !profileReady;
+    dialog.querySelector(".invite-help").hidden = profileReady;
+    if (!declineButton.disabled) acceptButton.disabled = !profileReady;
+    updateSubmitButton();
+  }
+  async function loadProfile() {
+    var profile = await api("/profile");
+    showProfile(profile.nickname);
+  }
+  function clearInvitation(token) {
+    if (sessionStorage.getItem(invitationKey) === token) sessionStorage.removeItem(invitationKey);
+    pendingInvitation = null;
+    invitation.hidden = true;
+  }
+  async function loadInvitation() {
+    var savedToken = sessionStorage.getItem(invitationKey);
+    if (!savedToken) return;
+    try {
+      var preview = await api("/invites/preview", "POST", { token: savedToken });
+      if (sessionStorage.getItem(invitationKey) !== savedToken) return;
+      pendingInvitation = { token: savedToken, name: preview.name };
+      dialog.querySelector(".invite-summary").textContent = preview.inviter + " ti invita a unirti alla squadra «" + preview.name + "».";
+      acceptButton.disabled = !profileReady;
+      invitation.hidden = false;
+    } catch (error) {
+      if (error.message === "invalid_invite") clearInvitation(savedToken);
+      throw error;
+    }
+  }
+  async function update() {
+    var returning = Boolean(sessionStorage.getItem("teamOpen.v1"));
+    var delay;
+    if (returning && configured()) {
+      show("Stiamo completando l’accesso alle squadre. Attendi qualche secondo.");
+      delay = setTimeout(function () {
+        show("L’accesso sta richiedendo più tempo del previsto.");
+        showSignInRecovery();
+      }, 8000);
+    }
+    try {
+      await initialize();
+      signInRecovery.hidden = true;
+    } catch (error) {
+      loginButton.hidden = !configured();
+      if (returning && configured()) showSignInRecovery();
+      throw error;
+    } finally {
+      clearTimeout(delay);
+      if (returning) sessionStorage.removeItem("teamOpen.v1");
+    }
+    loginButton.hidden = !!account;
+    dialog.querySelector("footer").hidden = !account;
+    if (!account) {
+      show(sessionStorage.getItem(invitationKey) ? "Accedi per vedere l’invito." : "Accedi per usare le squadre.");
+      return;
+    }
+    show("Caricamento delle squadre…");
+    await loadProfile();
+    var inviteError = "";
+    try { await loadInvitation(); } catch (error) { inviteError = message(error); }
+    if (profileReady) {
+      await refresh();
+      sync().catch(function (error) { showResult(message(error)); });
+    } else {
+      nicknameForm.elements.nickname.focus();
+    }
+    show(inviteError);
+  }
+  function openTeams() {
+    if (!dialog.open) dialog.showModal();
+    if (!updatePromise) {
+      updatePromise = update().catch(function (error) { show(message(error)); }).finally(function () { updatePromise = null; });
+    }
+    return updatePromise;
+  }
+  openButton.onclick = openTeams;
   dialog.querySelector(".close").onclick = function () { dialog.close(); };
-  dialog.querySelector('[data-action="login"]').onclick = async function () {
-    try { await initialize(); sessionStorage.setItem("teamOpen.v1", "1"); await client.loginRedirect({ scopes: [config.API_SCOPE] }); } catch (error) { show(message(error)); }
+  loginButton.onclick = async function () {
+    loginButton.disabled = true;
+    show("Stiamo aprendo l’accesso. Dopo aver inserito il codice, attendi il ritorno al gioco.");
+    try {
+      await initialize();
+      sessionStorage.setItem("teamOpen.v1", "1");
+      await client.loginRedirect({ scopes: [config.API_SCOPE] });
+    } catch (error) {
+      sessionStorage.removeItem("teamOpen.v1");
+      show(message(error));
+      if (configured()) showSignInRecovery();
+    } finally {
+      loginButton.disabled = false;
+    }
   };
   dialog.querySelector('[data-action="logout"]').onclick = function () { if (account) client.logoutRedirect({ account: account }); };
-  dialog.querySelector('[data-action="sync"]').onclick = function () { sync().then(refresh).catch(function (error) { show(message(error)); }); };
-  dialog.querySelector('[data-action="submit"]').onclick = function () {
-    try { var game = document.querySelector("game-app"); PendingResults.put(localStorage, accountKey(), { puzzleId: game.puzzleId, attempts: game.gameStatus === "WIN" ? game.rowIndex : null }); sync(); }
-    catch (error) { show(message(error)); }
+  acceptButton.onclick = async function () {
+    if (!pendingInvitation || acceptButton.disabled || !profileReady) return;
+    var selected = pendingInvitation;
+    acceptButton.disabled = declineButton.disabled = true;
+    show("Stiamo accettando l’invito…");
+    try {
+      await api("/invites/accept", "POST", { token: selected.token, confirmed: true });
+      clearInvitation(selected.token);
+      await refresh();
+      show("Ora fai parte della squadra «" + selected.name + "».");
+    } catch (error) {
+      if (error.message === "invalid_invite") clearInvitation(selected.token);
+      show(message(error));
+    } finally {
+      acceptButton.disabled = !profileReady;
+      declineButton.disabled = false;
+    }
   };
-  dialog.querySelector("#nickname").onsubmit = async function (event) {
-    event.preventDefault(); try { await api("/profile", "PUT", { nickname: event.target.elements.nickname.value }); show("Nickname salvato."); } catch (error) { show(message(error)); }
+  declineButton.onclick = function () {
+    if (!pendingInvitation || declineButton.disabled) return;
+    clearInvitation(pendingInvitation.token);
+    show("Invito rifiutato.");
+  };
+  retryResult.onclick = function () { sync().catch(function (error) { showResult(message(error)); }); };
+  submitButton.onclick = async function () {
+    try {
+      var game = document.querySelector("game-app");
+      PendingResults.put(localStorage, accountKey(), { puzzleId: game.puzzleId, attempts: game.gameStatus === "WIN" ? game.rowIndex : null });
+      await sync();
+    } catch (error) { showResult(message(error)); }
+  };
+  nicknameForm.onsubmit = async function (event) {
+    event.preventDefault();
+    var isNew = !profileReady, saveButton = nicknameForm.querySelector("button");
+    saveButton.disabled = true;
+    try {
+      var profile = await api("/profile", "PUT", { nickname: nicknameForm.elements.nickname.value });
+      showProfile(profile.nickname);
+      show("Nickname salvato.");
+      if (isNew) {
+        await refresh();
+        sync().catch(function (error) { showResult(message(error)); });
+        if (pendingInvitation) acceptButton.focus();
+      }
+    } catch (error) { show(message(error)); }
+    finally { saveButton.disabled = false; }
   };
   createForm.onsubmit = async function (event) {
     event.preventDefault();
@@ -186,6 +365,7 @@
       await api("/teams", "POST", { name: createForm.elements.name.value });
       createForm.reset();
       await refresh();
+      show("Squadra creata.");
     } catch (error) {
       if (error.message === "team_limit_reached") await refresh().catch(function () {});
       show(message(error));
@@ -193,15 +373,15 @@
   };
   window.addEventListener("puzzle-completed", function (event) {
     if (!accountKey()) return;
-    try { PendingResults.put(localStorage, accountKey(), event.detail); sync(); } catch (error) { show(message(error)); }
+    updateSubmitButton();
+    try {
+      PendingResults.put(localStorage, accountKey(), event.detail);
+      sync().catch(function (error) { showResult(message(error)); });
+    } catch (error) { showResult(message(error)); }
   });
-  window.addEventListener("online", function () { if (accountKey()) sync(); });
-  var pendingInvite = !!sessionStorage.getItem(invitationKey);
-  var reopen = pendingInvite || !!sessionStorage.getItem("teamOpen.v1");
-  if (reopen) dialog.showModal();
-  if (configured()) initialize().then(function () {
-    if (reopen) { sessionStorage.removeItem("teamOpen.v1"); return update(); }
+  window.addEventListener("online", function () { if (accountKey()) sync().catch(function (error) { showResult(message(error)); }); });
+  if (sessionStorage.getItem(invitationKey) || sessionStorage.getItem("teamOpen.v1")) openTeams();
+  else if (configured()) initialize().then(function () {
     if (accountKey() && PendingResults.read(localStorage).some(function (item) { return item.account === accountKey() && item.status === "pending"; })) return sync();
-  }).catch(function (error) { show(message(error)); });
-  else if (pendingInvite) show("Squadre non configurate");
+  }).catch(function (error) { showResult(message(error)); });
 })();

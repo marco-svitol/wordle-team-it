@@ -20,15 +20,26 @@ function teamId(value: string): string {
   return value;
 }
 // Take the player's profile lock before checking or changing their memberships.
-const ensureProfile = `IF NOT EXISTS (SELECT 1 FROM dbo.Profiles WITH (UPDLOCK, HOLDLOCK) WHERE tenant_id=@tenant AND object_id=@object)
-  INSERT dbo.Profiles (tenant_id, object_id, nickname) VALUES (@tenant, @object, N'Giocatore');`;
+const lockedProfile = `SELECT 1 FROM dbo.Profiles WITH (UPDLOCK, HOLDLOCK) WHERE tenant_id=@tenant AND object_id=@object`;
 const hasTeamCapacity = `(SELECT COUNT(*) FROM dbo.Members WHERE tenant_id=@tenant AND object_id=@object) < @teamLimit`;
+
+export async function getProfile(player: Player) {
+  return withDatabase(async pool => {
+    const result = await identity(pool.request(), player).query(
+      "SELECT nickname FROM dbo.Profiles WHERE tenant_id=@tenant AND object_id=@object;",
+    );
+    return { nickname: result.recordset[0]?.nickname ?? null };
+  });
+}
 
 export async function setNickname(player: Player, value: unknown) {
   const nickname = text(value, 40);
   return withDatabase(async pool => {
-    await identity(pool.request(), player).input("nickname", sql.NVarChar(40), nickname).query(`SET XACT_ABORT ON; BEGIN TRANSACTION; ${ensureProfile}
-      UPDATE dbo.Profiles SET nickname=@nickname WHERE tenant_id=@tenant AND object_id=@object; COMMIT TRANSACTION;`);
+    await identity(pool.request(), player).input("nickname", sql.NVarChar(40), nickname).query(`SET XACT_ABORT ON; BEGIN TRANSACTION;
+      IF EXISTS (${lockedProfile})
+        UPDATE dbo.Profiles SET nickname=@nickname WHERE tenant_id=@tenant AND object_id=@object;
+      ELSE INSERT dbo.Profiles (tenant_id, object_id, nickname) VALUES (@tenant, @object, @nickname);
+      COMMIT TRANSACTION;`);
     return { nickname };
   });
 }
@@ -50,14 +61,15 @@ export async function createTeam(player: Player, value: unknown) {
     const result = await identity(pool.request(), player)
       .input("team", sql.UniqueIdentifier, id).input("name", sql.NVarChar(80), name).input("teamLimit", sql.Int, teamLimit)
       .query(`SET XACT_ABORT ON; BEGIN TRANSACTION;
-        DECLARE @atLimit bit = 0;
-        ${ensureProfile}
-        IF ${hasTeamCapacity} BEGIN
+        DECLARE @outcome varchar(18) = 'created';
+        IF NOT EXISTS (${lockedProfile}) SET @outcome = 'profile_required';
+        ELSE IF ${hasTeamCapacity} BEGIN
           INSERT dbo.Teams (id, name, owner_tenant_id, owner_object_id) VALUES (@team, @name, @tenant, @object);
           INSERT dbo.Members (team_id, tenant_id, object_id) VALUES (@team, @tenant, @object);
-        END ELSE SET @atLimit = 1;
-        COMMIT TRANSACTION; SELECT @atLimit AS atLimit;`);
-    if (result.recordset[0].atLimit) throw new TeamError(409, "team_limit_reached");
+        END ELSE SET @outcome = 'team_limit_reached';
+        COMMIT TRANSACTION; SELECT @outcome AS outcome;`);
+    const outcome = result.recordset[0].outcome;
+    if (outcome !== "created") throw new TeamError(409, outcome);
     return { id, name };
   });
 }
@@ -78,27 +90,44 @@ export async function createInvite(player: Player, id: string) {
   });
 }
 
-export async function acceptInvite(player: Player, value: unknown) {
+function inviteHash(value: unknown): Buffer {
   if (typeof value !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(value)) throw new TeamError(400, "invalid_invite");
-  const hash = createHash("sha256").update(value).digest();
+  return createHash("sha256").update(value).digest();
+}
+
+export async function previewInvite(value: unknown) {
+  const hash = inviteHash(value);
+  return withDatabase(async pool => {
+    const result = await pool.request().input("hash", sql.VarBinary(32), hash).query(`
+      SELECT t.id, t.name, p.nickname AS inviter FROM dbo.Invites i
+      JOIN dbo.Teams t ON t.id=i.team_id
+      JOIN dbo.Profiles p ON p.tenant_id=t.owner_tenant_id AND p.object_id=t.owner_object_id
+      WHERE i.token_hash=@hash AND i.expires_at > SYSUTCDATETIME();`);
+    const invite = result.recordset[0];
+    if (!invite) throw new TeamError(404, "invalid_invite");
+    return { id: invite.id, name: invite.name, inviter: invite.inviter };
+  });
+}
+
+export async function acceptInvite(player: Player, value: unknown, confirmed: unknown) {
+  if (confirmed !== true) throw new TeamError(400, "invite_confirmation_required");
+  const hash = inviteHash(value);
   return withDatabase(async pool => {
     const result = await identity(pool.request(), player).input("hash", sql.VarBinary(32), hash)
       .input("teamLimit", sql.Int, teamLimit).query(`SET XACT_ABORT ON; BEGIN TRANSACTION;
       DECLARE @team uniqueidentifier;
-      DECLARE @atLimit bit = 0;
+      DECLARE @outcome varchar(18) = 'accepted';
       SELECT @team=team_id FROM dbo.Invites WITH (UPDLOCK, HOLDLOCK) WHERE token_hash=@hash AND expires_at > SYSUTCDATETIME();
-      IF @team IS NOT NULL BEGIN
-        ${ensureProfile}
-        IF NOT EXISTS (SELECT 1 FROM dbo.Members WITH (UPDLOCK, HOLDLOCK) WHERE team_id=@team AND tenant_id=@tenant AND object_id=@object) BEGIN
-          IF ${hasTeamCapacity}
-            INSERT dbo.Members (team_id, tenant_id, object_id) VALUES (@team, @tenant, @object);
-          ELSE SET @atLimit = 1;
-        END;
+      IF @team IS NOT NULL AND NOT EXISTS (${lockedProfile}) SET @outcome = 'profile_required';
+      ELSE IF @team IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.Members WITH (UPDLOCK, HOLDLOCK) WHERE team_id=@team AND tenant_id=@tenant AND object_id=@object) BEGIN
+        IF ${hasTeamCapacity}
+          INSERT dbo.Members (team_id, tenant_id, object_id) VALUES (@team, @tenant, @object);
+        ELSE SET @outcome = 'team_limit_reached';
       END;
-      COMMIT TRANSACTION; SELECT @team AS id, @atLimit AS atLimit;`);
+      COMMIT TRANSACTION; SELECT @team AS id, @outcome AS outcome;`);
     const invite = result.recordset[0];
     if (!invite.id) throw new TeamError(404, "invalid_invite");
-    if (invite.atLimit) throw new TeamError(409, "team_limit_reached");
+    if (invite.outcome !== "accepted") throw new TeamError(409, invite.outcome);
     return { id: invite.id };
   });
 }
