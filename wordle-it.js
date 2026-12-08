@@ -1192,7 +1192,12 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
               value: function() {
                   var e = this.$game.querySelector("game-modal"),
                       a = document.createElement("game-stats");
-                  this.gameStatus === Za && this.rowIndex <= 6 && a.setAttribute("highlight-guess", this.rowIndex), a.gameApp = this, e.appendChild(a), e.setAttribute("open", "")
+                  this.gameStatus === Za && this.rowIndex <= 6 && a.setAttribute("highlight-guess", this.rowIndex), a.gameApp = this, e.appendChild(a), e.setAttribute("open", "");
+                  if ([Za, es].includes(this.gameStatus)) {
+                      window.dispatchEvent(new CustomEvent("game-results-opened", {
+                          detail: { stats: a, puzzleId: this.puzzleId, attempts: this.gameStatus === Za ? this.rowIndex : null }
+                      }));
+                  }
               }
           }, {
               key: "showHelpModal",
@@ -1389,6 +1394,24 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   customElements.define("game-keyboard", ds);
   var cs = document.createElement("template");
   cs.innerHTML = '\n  <style>\n    .container {\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      justify-content: center;\n      padding: 16px 0; \n    }\n    h1 {\n      font-weight: 700;\n      font-size: 16px;\n      letter-spacing: 0.5px;\n      text-transform: uppercase;\n      text-align: center;\n      margin-bottom: 10px;\n    }\n  \n    #statistics {\n      display: flex;\n      margin-bottom: \n    }\n\n    .statistic-container {\n      flex: 1;\n    }\n\n    .statistic-container .statistic {\n      font-size: 36px;\n      font-weight: 400;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      text-align: center;\n      letter-spacing: 0.05em;\n      font-variant-numeric: proportional-nums;\n    }\n\n    .statistic.timer {\n      font-variant-numeric: initial;\n    }\n\n    .statistic-container .label {\n      font-size: 12px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      text-align: center;\n    }\n\n    #guess-distribution {\n      width: 80%;\n    }\n\n    .graph-container {\n      width: 100%;\n      height: 20px;\n      display: flex;\n      align-items: center;\n      padding-bottom: 4px;\n      font-size: 14px;\n      line-height: 20px;\n    }\n\n    .graph-container .graph {\n      width: 100%;\n      height: 100%;\n      padding-left: 4px;\n    }\n\n    .graph-container .graph .graph-bar {\n      height: 100%;\n      /* Assume no wins */\n      width: 0%;\n      position: relative;\n      background-color: var(--color-absent);\n      display: flex;\n      justify-content: center;\n    }\n\n    .graph-container .graph .graph-bar.highlight {\n      background-color: var(--color-correct);\n    }\n\n    .graph-container .graph .graph-bar.align-right {\n      justify-content: flex-end;\n      padding-right: 8px;\n    }\n\n    .graph-container .graph .num-guesses {\n      font-weight: bold;\n      color: var(--tile-text-color);\n    }\n\n    #statistics,\n    #guess-distribution {\n      padding-bottom: 10px;\n    }\n\n    .footer {\n      display: flex;\n      width: 100%;\n    }\n\n    .countdown {\n      border-right: 1px solid var(--color-tone-1);\n      padding-right: 12px;\n      width: 50%;\n    }\n\n    .share {\n      display: flex;\n      justify-content: center;\n      align-items: center;\n      padding-left: 12px;\n      width: 50%;\n    }\n\n    button#share-button {\n      background-color: var(--key-bg-correct);\n      color: var(--key-evaluated-text-color);\n      font-family: inherit;\n      font-weight: bold;\n      border-radius: 4px;\n      cursor: pointer;\n      border: none;\n      user-select: none;\n      display: flex;\n      justify-content: center;\n      align-items: center;\n      text-transform: uppercase;\n      -webkit-tap-highlight-color: rgba(0,0,0,0.3);\n      width: 80%;\n      font-size: 20px;\n      height: 52px;\n      -webkit-filter: brightness(100%);\n    }\n    button#share-button:hover {\n      opacity: 0.9;\n    }\n    button#share-button game-icon {\n      width: 24px;\n      height: 24px;\n      padding-left: 8px;\n    }\n  </style>\n\n  <div class="container">\n    <h1>Statistiche</h1>\n    <div id="statistics"></div>\n    <h1>Distribuzione dei tentativi</h1>\n    <div id="guess-distribution"></div>\n    <div class="footer">\n      <div class="countdown">\n        <h1>Prossimo PARLE</h1>\n        <div id="timer">\n          <div class="statistic-container">\n            <div class="statistic timer">\n              <countdown-timer></countdown-timer>\n            </div>\n          </div>\n        </div>\n      </div>\n      <div class="share">\n        <button id="share-button">\n          Condividi \n        </button>\n      </div>\n    </div>\n  </div>\n';
+  cs.content.querySelector("style").textContent += `
+    .team-summary { width: 100%; }
+    .team-summary h2 { font-size: 19px; margin: 0 32px 8px 0; }
+    .team-summary .team-switcher { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+    .team-summary select { max-width: 100%; padding: 6px; color: inherit; background: var(--modal-content-bg); border: 1px solid var(--color-tone-4); font: inherit; }
+    .team-summary table { border-collapse: collapse; width: 100%; text-align: left; font-size: 14px; }
+    .team-summary caption { font-weight: 700; text-align: left; margin-bottom: 6px; }
+    .team-summary td, .team-summary th { padding: 6px 4px; border-bottom: 1px solid var(--color-tone-4); overflow-wrap: anywhere; }
+    .team-summary .own-result { font-weight: 700; background: var(--color-tone-6); }
+    .team-summary button { color: inherit; background: transparent; padding: 4px 0; border: 0; text-decoration: underline; font: inherit; cursor: pointer; }
+    .personal-stats { width: 100%; margin-top: 16px; }
+    .personal-stats summary { cursor: pointer; }
+    :host([team-summary]) .footer { margin-top: 12px; align-items: center; justify-content: space-between; gap: 12px; }
+    :host([team-summary]) .countdown, :host([team-summary]) .share { width: auto; padding: 0; border: 0; }
+    :host([team-summary]) .countdown h1 { font-size: 12px; text-align: left; }
+    :host([team-summary]) .statistic.timer { font-size: 18px; }
+    :host([team-summary]) button#share-button { width: auto; height: auto; padding: 6px; color: inherit; background: transparent; font-size: 13px; font-weight: 400; text-transform: none; text-decoration: underline; }
+  `;
   var ps = document.createElement("template");
   ps.innerHTML = '\n  <div class="statistic-container">\n    <div class="statistic"></div>\n    <div class="label"></div>\n  </div>\n';
   var ms = document.createElement("template");
@@ -1485,6 +1508,21 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                           e.gameApp.addToast("Errore nella condivisione", 2e3, !0)
                       }))
                   }))
+              }
+          }, {
+              key: "showTeamResults",
+              value: function(panel) {
+                  if (this.hasAttribute("team-summary")) return;
+                  var container = this.shadowRoot.querySelector(".container");
+                  var statistics = this.shadowRoot.getElementById("statistics");
+                  var distribution = this.shadowRoot.getElementById("guess-distribution");
+                  var personal = document.createElement("details");
+                  var heading = document.createElement("summary");
+                  personal.className = "personal-stats";
+                  heading.textContent = "Statistiche personali";
+                  personal.append(heading, statistics.previousElementSibling, statistics, distribution.previousElementSibling, distribution);
+                  container.prepend(panel, personal);
+                  this.setAttribute("team-summary", "");
               }
           }]), t
       }(c(HTMLElement));

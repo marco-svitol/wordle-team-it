@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Player } from "./auth";
 import { withDatabase } from "./database";
 
-const calendar: { puzzleId(date: Date | number): string } = require("./calendar.js");
+const calendar: { puzzleId(date: Date | number): string; index(id: string): number } = require("./calendar.js");
 const teamLimit = 5;
 export class TeamError extends Error {
   constructor(public status: number, public code: string) { super(code); }
@@ -132,42 +132,52 @@ export async function acceptInvite(player: Player, value: unknown, confirmed: un
   });
 }
 
-export function scoreMembers(rows: Array<{ tenant_id: string; object_id: string; nickname: string; puzzle_id: string | null; attempts: number | null }>, today: string, reveal: boolean) {
-  const members = new Map<string, { nickname: string; played: boolean; attempts: number | null; points: number; rank: number }>();
+export function scoreMembers(rows: Array<{ tenant_id: string; object_id: string; nickname: string; puzzle_id: string | null; attempts: number | null }>, puzzleId: string, reveal: boolean, viewer?: Player) {
+  const members = new Map<string, { nickname: string; played: boolean; attempts: number | null; points: number; rank: number; isYou: boolean }>();
+  const viewerKey = viewer && (viewer.tenantId + ":" + viewer.objectId).toLowerCase();
   for (const row of rows) {
-    const key = row.tenant_id + ":" + row.object_id;
+    const key = (row.tenant_id + ":" + row.object_id).toLowerCase();
     let member = members.get(key);
-    if (!member) { member = { nickname: row.nickname, played: false, attempts: null, points: 0, rank: 0 }; members.set(key, member); }
-    if (row.puzzle_id === today) { member.played = true; if (reveal) member.attempts = row.attempts; }
-    if (row.puzzle_id && (reveal || row.puzzle_id !== today) && row.attempts !== null) member.points += 7 - row.attempts;
+    if (!member) {
+      member = { nickname: row.nickname, played: false, attempts: null, points: 0, rank: 0, isYou: key === viewerKey };
+      members.set(key, member);
+    }
+    if (row.puzzle_id === puzzleId) { member.played = true; if (reveal) member.attempts = row.attempts; }
+    if (row.puzzle_id && (reveal || row.puzzle_id !== puzzleId) && row.attempts !== null) member.points += 7 - row.attempts;
   }
   const ranked = [...members.values()].sort((first, second) => second.points - first.points || first.nickname.localeCompare(second.nickname));
   ranked.forEach((member, index) => { member.rank = index > 0 && member.points === ranked[index - 1].points ? ranked[index - 1].rank : index + 1; });
   return ranked;
 }
 
-export async function teamDetails(player: Player, id: string, now = new Date()) {
+export async function teamDetails(player: Player, id: string, now = new Date(), requestedPuzzleId?: string) {
   id = teamId(id);
   const today = calendar.puzzleId(now);
-  const day = new Date(today + "T00:00:00Z");
-  day.setUTCDate(day.getUTCDate() - (day.getUTCDay() + 6) % 7);
-  const monday = day.toISOString().slice(0, 10);
+  const puzzleId = requestedPuzzleId ?? today;
+  const challenge = new Date(puzzleId + "T00:00:00Z");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(puzzleId) || !Number.isFinite(challenge.getTime()) || challenge.toISOString().slice(0, 10) !== puzzleId) {
+    throw new TeamError(400, "invalid_puzzle");
+  }
+  const daysAgo = calendar.index(today) - calendar.index(puzzleId);
+  if (daysAgo !== 0 && daysAgo !== 1) throw new TeamError(400, "invalid_puzzle");
+  const monday = new Date(challenge);
+  monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
   return withDatabase(async pool => {
     const request = identity(pool.request(), player).input("team", sql.UniqueIdentifier, id)
-      .input("today", sql.Date, new Date(today + "T00:00:00Z")).input("monday", sql.Date, day);
+      .input("challenge", sql.Date, challenge).input("monday", sql.Date, monday);
     const result = await request.query(`
       SELECT t.id, t.name FROM dbo.Teams t JOIN dbo.Members m ON m.team_id=t.id
       WHERE t.id=@team AND m.tenant_id=@tenant AND m.object_id=@object;
-      SELECT 1 AS played FROM dbo.Results WHERE tenant_id=@tenant AND object_id=@object AND puzzle_id=@today;
+      SELECT 1 AS played FROM dbo.Results WHERE tenant_id=@tenant AND object_id=@object AND puzzle_id=@challenge;
       SELECT m.tenant_id, m.object_id, p.nickname, CONVERT(varchar(10), r.puzzle_id, 23) AS puzzle_id, r.attempts
       FROM dbo.Members m JOIN dbo.Profiles p ON p.tenant_id=m.tenant_id AND p.object_id=m.object_id
       LEFT JOIN dbo.Results r ON r.tenant_id=m.tenant_id AND r.object_id=m.object_id
-        AND r.created_at > m.joined_at AND r.puzzle_id BETWEEN @monday AND @today
+        AND r.created_at > m.joined_at AND r.puzzle_id BETWEEN @monday AND @challenge
       WHERE m.team_id=@team AND EXISTS (SELECT 1 FROM dbo.Members viewer WHERE viewer.team_id=@team AND viewer.tenant_id=@tenant AND viewer.object_id=@object);`);
     const sets = result.recordsets as sql.IRecordSet<unknown>[];
     const team = sets[0][0];
     if (!team) throw new TeamError(403, "forbidden");
     const reveal = sets[1].length > 0;
-    return { team, today, reveal, members: scoreMembers(sets[2] as Parameters<typeof scoreMembers>[0], today, reveal) };
+    return { team, today, puzzleId, reveal, members: scoreMembers(sets[2] as Parameters<typeof scoreMembers>[0], puzzleId, reveal, player) };
   });
 }

@@ -69,7 +69,8 @@ app.http("teams", {
 });
 app.http("team", {
   methods: ["GET"], authLevel: "anonymous", route: "teams/{id}",
-  handler: teamHandler(async (player, request) => teamDetails(player, request.params.id)),
+  handler: teamHandler(async (player, request) =>
+    teamDetails(player, request.params.id, undefined, request.query.get("puzzleId") ?? undefined)),
 });
 app.http("invite", {
   methods: ["POST"], authLevel: "anonymous", route: "teams/{id}/invites",
