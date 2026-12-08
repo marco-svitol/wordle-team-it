@@ -52,6 +52,10 @@ pubblici: non inserire segreti o credenziali nel frontend. MSAL Browser viene
 caricato da jsDelivr con versione fissata e controllo di integrita e usa
 Authorization Code con PKCE.
 
+Squadre conserva la sessione nella cache locale di MSAL per poterla
+riprendere alla riapertura del browser. Entra decide la durata dei token e
+può richiedere un nuovo accesso quando il rinnovo silenzioso non è possibile.
+
 Per mostrare una guida anche nella pagina ospitata da Entra, nel tenant
 External aprire **Company branding → Default sign-in experience →
 Sign-in form → Sign-in page text**. Per esempio:
@@ -147,6 +151,9 @@ connessione gia autorizzata, dopo `az login` e con `SQL_SERVER_FQDN` e
    sospendere SQL, verificare il 503 e il risultato pendente, riattivare SQL e
    verificare il reinvio senza duplicati. Provare anche un retry identico dopo
    la finestra, un risultato scaduto non registrato e invii concorrenti.
+   Completare una sfida con un profilo membro di due squadre e verificare
+   il riepilogo, il selettore della squadra, il nickname nella schermata
+   principale e la copia del link di invito.
 5. Verificare DNS, TLS, Service Endpoint, managed identity, regole firewall,
    tempi di riattivazione SQL, CORS e credenziale OIDC nell'ambiente Azure.
    Questi aspetti non sono dimostrabili dai test locali con servizi simulati.

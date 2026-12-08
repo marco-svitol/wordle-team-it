@@ -1,7 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const database = require("../dist/database.js");
-const { acceptInvite, createTeam, getProfile, listTeams, previewInvite, scoreMembers, setNickname, TeamError } = require("../dist/teams.js");
+const { acceptInvite, createTeam, getProfile, listTeams, previewInvite, scoreMembers, setNickname, teamDetails, TeamError } = require("../dist/teams.js");
 
 test("team creation and joining use the same membership cap", async () => {
   const player = { tenantId: "01234567-0123-0123-0123-0123456789ab", objectId: "01234567-0123-0123-0123-0123456789ac" };
@@ -101,4 +101,36 @@ test("today is hidden until the viewer has played and ties share ranks", () => {
   assert.equal(shown[0].attempts, 1);
   assert.equal(shown[1].played, true);
   assert.equal(shown[1].attempts, null);
+});
+
+test("the results popup can retrieve Sunday's challenge after midnight without using Monday's leaderboard", async () => {
+  const player = { tenantId: "tenant", objectId: "player" };
+  const team = "01234567-0123-0123-0123-0123456789ab";
+  const now = new Date("2026-07-12T22:30:00Z");
+  const inputs = {};
+  const original = database.withDatabase;
+  database.withDatabase = async operation => operation({
+    request: () => ({
+      input(name, _type, value) { inputs[name] = value; return this; },
+      async query(statement) {
+        assert.match(statement, /puzzle_id BETWEEN @monday AND @challenge/);
+        assert.match(statement, /puzzle_id=@challenge/);
+        return { recordsets: [
+          [{ id: team, name: "Amici" }],
+          [{ played: 1 }],
+          [{ tenant_id: "TENANT", object_id: "PLAYER", nickname: "Ada", puzzle_id: "2026-07-12", attempts: 2 }],
+        ] };
+      },
+    }),
+  });
+  try {
+    const data = await teamDetails(player, team, now, "2026-07-12");
+    assert.equal(data.today, "2026-07-13");
+    assert.equal(data.puzzleId, "2026-07-12");
+    assert.equal(inputs.challenge.toISOString(), "2026-07-12T00:00:00.000Z");
+    assert.equal(inputs.monday.toISOString(), "2026-07-06T00:00:00.000Z");
+    assert.deepEqual(data.members[0], { nickname: "Ada", played: true, attempts: 2, points: 5, rank: 1, isYou: true });
+    await assert.rejects(teamDetails(player, team, now, "2026-07-14"), { status: 400, code: "invalid_puzzle" });
+    await assert.rejects(teamDetails(player, team, now, "2026-06-31"), { status: 400, code: "invalid_puzzle" });
+  } finally { database.withDatabase = original; }
 });
