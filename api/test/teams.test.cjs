@@ -1,15 +1,15 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const database = require("../dist/database.js");
-const { acceptInvite, createTeam, listTeams, previewInvite, scoreMembers, teamDetails, TeamError } = require("../dist/teams.js");
+const { acceptInvite, createTeam, leaveTeam, listTeams, previewInvite, scoreMembers, teamDetails, TeamError } = require("../dist/teams.js");
 
-test("team creation and joining use the same membership cap", async () => {
+test("a player can create or join one team and retry an existing membership", async () => {
   const player = { id: Buffer.alloc(32, 1) };
   const team = "01234567-0123-0123-0123-0123456789ad";
   const invitation = "a".repeat(43);
   const atLimit = error => error instanceof TeamError && error.status === 409 && error.code === "team_limit_reached";
   const results = [
-    { outcome: "created", name: "Fifth team" },
+    { outcome: "created", name: "First team" },
     { outcome: "team_limit_reached" },
     { id: team, outcome: "team_limit_reached" },
     { id: team, outcome: "accepted" },
@@ -25,9 +25,8 @@ test("team creation and joining use the same membership cap", async () => {
       return {
         input(name, type, value) { inputs[name] = value; return this; },
         async query(statement) {
-          if (statement.includes("ORDER BY t.name")) return { recordset: [{ id: team }] };
+          if (statement.includes("ORDER BY t.name")) return { recordsets: [[{ id: team }], [{ nickname: "Ada" }]] };
           statements.push(statement);
-          assert.equal(inputs.teamLimit, 5);
           assert.deepEqual(inputs.player, player.id);
           return { recordset: [results.shift()] };
         },
@@ -35,9 +34,9 @@ test("team creation and joining use the same membership cap", async () => {
     },
   });
   try {
-    assert.deepEqual(await listTeams(player), { teams: [{ id: team }], teamLimit: 5 });
-    assert.equal((await createTeam(player, "Fifth team")).name, "Fifth team");
-    await assert.rejects(createTeam(player, "Sixth team"), atLimit);
+    assert.deepEqual(await listTeams(player), { teams: [{ id: team }], teamLimit: 1, nickname: "Ada" });
+    assert.equal((await createTeam(player, "First team")).name, "First team");
+    await assert.rejects(createTeam(player, "Second team"), atLimit);
     await assert.rejects(acceptInvite(player, invitation), { status: 400, code: "invite_confirmation_required" });
     await assert.rejects(acceptInvite(player, invitation, true), atLimit);
     assert.deepEqual(await acceptInvite(player, invitation, true), { id: team });
@@ -47,14 +46,38 @@ test("team creation and joining use the same membership cap", async () => {
     for (const statement of statements) {
       const transaction = statement.indexOf("BEGIN TRANSACTION");
       const playerLock = statement.indexOf("dbo.Profiles WITH (UPDLOCK, HOLDLOCK)");
-      const membershipCount = statement.indexOf("SELECT COUNT(*) FROM dbo.Members WHERE player_id=@player");
+      const membershipCheck = statement.indexOf("EXISTS (SELECT 1 FROM dbo.Members WHERE player_id=@player)");
       const insert = statement.indexOf("INSERT dbo.Members");
       const commit = statement.indexOf("COMMIT TRANSACTION");
-      assert.ok(transaction >= 0 && transaction < playerLock && playerLock < membershipCount && membershipCount < insert && insert < commit);
+      assert.ok(transaction >= 0 && transaction < playerLock && playerLock < membershipCheck && membershipCheck < insert && insert < commit);
     }
     const alreadyMember = statements[2].indexOf("NOT EXISTS (SELECT 1 FROM dbo.Members");
-    assert.ok(alreadyMember >= 0 && alreadyMember < statements[2].indexOf("SELECT COUNT(*)"));
+    assert.ok(alreadyMember >= 0 && alreadyMember < statements[2].indexOf("IF NOT EXISTS (SELECT 1 FROM dbo.Members WHERE player_id=@player)"));
     assert.equal(results.length, 0);
+  } finally { database.withDatabase = original; }
+});
+
+test("leaving removes only the caller's membership and transfers an owner's team", async () => {
+  const player = { id: Buffer.alloc(32, 1) };
+  const team = "01234567-0123-0123-0123-0123456789ab";
+  const original = database.withDatabase;
+  const values = {};
+  database.withDatabase = async operation => operation({
+    request: () => ({
+      input(name, _type, value) { values[name] = value; return this; },
+      async query(statement) {
+        assert.match(statement, /DELETE FROM dbo\.Members WHERE team_id=@team AND player_id=@player/);
+        assert.match(statement, /IF @@ROWCOUNT = 1 AND @owner=@player BEGIN/);
+        assert.match(statement, /DELETE FROM dbo\.Invites WHERE team_id=@team/);
+        assert.match(statement, /SELECT TOP \(1\) @successor=player_id .* ORDER BY joined_at, player_id/);
+        assert.match(statement, /IF @successor IS NOT NULL UPDATE dbo\.Teams SET owner_id=@successor WHERE id=@team/);
+        assert.doesNotMatch(statement, /DELETE FROM dbo\.Results/);
+      },
+    }),
+  });
+  try {
+    assert.deepEqual(await leaveTeam(player, team), { id: team });
+    assert.deepEqual(values, { player: player.id, team });
   } finally { database.withDatabase = original; }
 });
 
