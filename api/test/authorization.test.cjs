@@ -14,11 +14,11 @@ test("non-owners cannot invite and non-members cannot read a team", async () => 
     },
   }) });
   try {
-    const player = { tenantId: "01234567-0123-0123-0123-0123456789ab", objectId: "01234567-0123-0123-0123-0123456789ab" };
+    const player = { id: Buffer.alloc(32, 1) };
     const team = "01234567-0123-0123-0123-0123456789ab";
     await assert.rejects(createInvite(player, team), error => error instanceof TeamError && error.status === 403);
     await assert.rejects(teamDetails(player, team), error => error instanceof TeamError && error.status === 403);
-    assert.match(statements[0], /owner_tenant_id=@tenant AND owner_object_id=@object/);
-    assert.match(statements[1], /viewer\.tenant_id=@tenant AND viewer\.object_id=@object/);
+    assert.match(statements[0], /owner_id=@player/);
+    assert.match(statements[1], /viewer\.player_id=@player/);
   } finally { database.withDatabase = original; }
 });

@@ -1,15 +1,15 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const database = require("../dist/database.js");
-const { acceptInvite, createTeam, getProfile, listTeams, previewInvite, scoreMembers, setNickname, teamDetails, TeamError } = require("../dist/teams.js");
+const { acceptInvite, createTeam, listTeams, previewInvite, scoreMembers, teamDetails, TeamError } = require("../dist/teams.js");
 
 test("team creation and joining use the same membership cap", async () => {
-  const player = { tenantId: "01234567-0123-0123-0123-0123456789ab", objectId: "01234567-0123-0123-0123-0123456789ac" };
+  const player = { id: Buffer.alloc(32, 1) };
   const team = "01234567-0123-0123-0123-0123456789ad";
   const invitation = "a".repeat(43);
   const atLimit = error => error instanceof TeamError && error.status === 409 && error.code === "team_limit_reached";
   const results = [
-    { outcome: "created" },
+    { outcome: "created", name: "Fifth team" },
     { outcome: "team_limit_reached" },
     { id: team, outcome: "team_limit_reached" },
     { id: team, outcome: "accepted" },
@@ -28,8 +28,7 @@ test("team creation and joining use the same membership cap", async () => {
           if (statement.includes("ORDER BY t.name")) return { recordset: [{ id: team }] };
           statements.push(statement);
           assert.equal(inputs.teamLimit, 5);
-          assert.equal(inputs.tenant, player.tenantId);
-          assert.equal(inputs.object, player.objectId);
+          assert.deepEqual(inputs.player, player.id);
           return { recordset: [results.shift()] };
         },
       };
@@ -48,7 +47,7 @@ test("team creation and joining use the same membership cap", async () => {
     for (const statement of statements) {
       const transaction = statement.indexOf("BEGIN TRANSACTION");
       const playerLock = statement.indexOf("dbo.Profiles WITH (UPDLOCK, HOLDLOCK)");
-      const membershipCount = statement.indexOf("SELECT COUNT(*) FROM dbo.Members WHERE tenant_id=@tenant AND object_id=@object");
+      const membershipCount = statement.indexOf("SELECT COUNT(*) FROM dbo.Members WHERE player_id=@player");
       const insert = statement.indexOf("INSERT dbo.Members");
       const commit = statement.indexOf("COMMIT TRANSACTION");
       assert.ok(transaction >= 0 && transaction < playerLock && playerLock < membershipCount && membershipCount < insert && insert < commit);
@@ -59,38 +58,32 @@ test("team creation and joining use the same membership cap", async () => {
   } finally { database.withDatabase = original; }
 });
 
-test("first-time profiles have no nickname until saved, and invite preview reads without joining", async () => {
-  const player = { tenantId: "tenant", objectId: "object" };
-  const token = "a".repeat(43);
-  const records = [[], [], [{ nickname: "Ada" }], [{ id: "team", name: "Amici", inviter: "Bruno" }], []];
-  const statements = [];
+test("valid invitations can be previewed without inserting any membership", async () => {
   const original = database.withDatabase;
+  const records = [[{ id: "team", name: "Amici", inviter: "Bruno" }], []];
   database.withDatabase = async operation => operation({
     request: () => ({
       input() { return this; },
-      async query(statement) { statements.push(statement); return { recordset: records.shift() }; },
+      async query(statement) {
+        assert.match(statement, /i\.expires_at > SYSUTCDATETIME\(\)/);
+        assert.doesNotMatch(statement, /\b(?:INSERT|UPDATE|DELETE)\b/i);
+        return { recordset: records.shift() };
+      },
     }),
   });
   try {
-    assert.deepEqual(await getProfile(player), { nickname: null });
-    assert.deepEqual(await setNickname(player, " Ada "), { nickname: "Ada" });
-    assert.deepEqual(await getProfile(player), { nickname: "Ada" });
-    assert.deepEqual(await previewInvite(token), { id: "team", name: "Amici", inviter: "Bruno" });
-    await assert.rejects(previewInvite(token), { status: 404, code: "invalid_invite" });
-    assert.match(statements[1], /INSERT dbo\.Profiles .*VALUES \(@tenant, @object, @nickname\)/);
-    assert.match(statements[3], /i\.expires_at > SYSUTCDATETIME\(\)/);
-    assert.doesNotMatch(statements[3], /\b(?:INSERT|UPDATE|DELETE)\b/i);
-    assert.equal(records.length, 0);
+    assert.deepEqual(await previewInvite("a".repeat(43)), { id: "team", name: "Amici", inviter: "Bruno" });
+    await assert.rejects(previewInvite("a".repeat(43)), { status: 404, code: "invalid_invite" });
   } finally { database.withDatabase = original; }
 });
 
 test("today is hidden until the viewer has played and ties share ranks", () => {
   const rows = [
-    { tenant_id: "t", object_id: "a", nickname: "Anna", puzzle_id: "2024-06-03", attempts: 2 },
-    { tenant_id: "t", object_id: "a", nickname: "Anna", puzzle_id: "2024-06-04", attempts: 1 },
-    { tenant_id: "t", object_id: "b", nickname: "Bruno", puzzle_id: "2024-06-03", attempts: 2 },
-    { tenant_id: "t", object_id: "b", nickname: "Bruno", puzzle_id: "2024-06-04", attempts: null },
-    { tenant_id: "t", object_id: "c", nickname: "Carla", puzzle_id: null, attempts: null },
+    { player_id: Buffer.alloc(32, 1), nickname: "Anna", puzzle_id: "2024-06-03", attempts: 2 },
+    { player_id: Buffer.alloc(32, 1), nickname: "Anna", puzzle_id: "2024-06-04", attempts: 1 },
+    { player_id: Buffer.alloc(32, 2), nickname: "Bruno", puzzle_id: "2024-06-03", attempts: 2 },
+    { player_id: Buffer.alloc(32, 2), nickname: "Bruno", puzzle_id: "2024-06-04", attempts: null },
+    { player_id: Buffer.alloc(32, 3), nickname: "Carla", puzzle_id: null, attempts: null },
   ];
   const hidden = scoreMembers(rows, "2024-06-04", false);
   assert.deepEqual(hidden.map(member => [member.nickname, member.points, member.rank, member.played, member.attempts]), [
@@ -104,7 +97,7 @@ test("today is hidden until the viewer has played and ties share ranks", () => {
 });
 
 test("the results popup can retrieve Sunday's challenge after midnight without using Monday's leaderboard", async () => {
-  const player = { tenantId: "tenant", objectId: "player" };
+  const player = { id: Buffer.alloc(32, 1) };
   const team = "01234567-0123-0123-0123-0123456789ab";
   const now = new Date("2026-07-12T22:30:00Z");
   const inputs = {};
@@ -118,7 +111,7 @@ test("the results popup can retrieve Sunday's challenge after midnight without u
         return { recordsets: [
           [{ id: team, name: "Amici" }],
           [{ played: 1 }],
-          [{ tenant_id: "TENANT", object_id: "PLAYER", nickname: "Ada", puzzle_id: "2026-07-12", attempts: 2 }],
+          [{ player_id: player.id, nickname: "Ada", puzzle_id: "2026-07-12", attempts: 2 }],
         ] };
       },
     }),

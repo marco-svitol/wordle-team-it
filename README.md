@@ -23,7 +23,7 @@ GitHub Actions e autorizzare l'environment `github-pages` prima del
 rilascio. Il workflow non modifica risorse Azure.
 
 Per configurazione, migrazioni e collaudo della beta consultare il
-[runbook](docs/beta.md). Squadre richiede Entra e l'API; il gioco singolo
+[runbook](docs/beta.md). Squadre richiede l'API; il gioco singolo
 e la condivisione rimangono utilizzabili quando non sono disponibili.
 
 https://pietroppeter.github.io/wordle-it/
