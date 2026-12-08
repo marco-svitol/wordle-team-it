@@ -19,14 +19,13 @@ export async function saveResult(player: Player, result: Result, now = new Date(
   const difference = calendar.index(calendar.puzzleId(now)) - calendar.index(result.puzzleId);
   return withDatabase(async pool => {
     const response = await pool.request()
-      .input("tenant", sql.UniqueIdentifier, player.tenantId)
-      .input("object", sql.UniqueIdentifier, player.objectId)
+      .input("player", sql.VarBinary(32), player.id)
       .input("puzzle", sql.Date, new Date(result.puzzleId + "T00:00:00Z"))
       .input("attempts", sql.TinyInt, result.attempts)
       .input("allowed", sql.Bit, difference === 0 || difference === 1)
       .query(`SET XACT_ABORT ON;
         BEGIN TRANSACTION;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Profiles WITH (UPDLOCK, HOLDLOCK) WHERE tenant_id=@tenant AND object_id=@object)
+        IF NOT EXISTS (SELECT 1 FROM dbo.Profiles WITH (UPDLOCK, HOLDLOCK) WHERE player_id=@player)
         BEGIN
           COMMIT TRANSACTION;
           SELECT 'profile_required' AS result;
@@ -34,12 +33,12 @@ export async function saveResult(player: Player, result: Result, now = new Date(
         END;
         DECLARE @existing tinyint, @found bit = 0, @result varchar(10);
         SELECT @existing=attempts, @found=1 FROM dbo.Results WITH (UPDLOCK, HOLDLOCK)
-          WHERE tenant_id=@tenant AND object_id=@object AND puzzle_id=@puzzle;
+          WHERE player_id=@player AND puzzle_id=@puzzle;
         IF @found = 1
           SET @result = CASE WHEN @existing=@attempts OR (@existing IS NULL AND @attempts IS NULL) THEN 'saved' ELSE 'conflict' END;
         ELSE IF @allowed = 0 SET @result = 'expired';
         ELSE BEGIN
-          INSERT dbo.Results (tenant_id, object_id, puzzle_id, attempts) VALUES (@tenant, @object, @puzzle, @attempts);
+          INSERT dbo.Results (player_id, puzzle_id, attempts) VALUES (@player, @puzzle, @attempts);
           SET @result = 'saved';
         END;
         COMMIT TRANSACTION;

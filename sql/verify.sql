@@ -7,4 +7,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_Results_Atte
   THROW 50000, 'Missing result constraint', 1;
 IF NOT EXISTS (SELECT 1 FROM dbo.SchemaMigrations WHERE version = '001_initial')
   THROW 50000, 'Initial migration missing', 1;
+IF NOT EXISTS (SELECT 1 FROM dbo.SchemaMigrations WHERE version = '002_accountless')
+   OR ISNULL(COL_LENGTH('dbo.Profiles', 'player_id'), 0) <> 32
+  THROW 50000, 'Device-based teams migration missing', 1;
 SELECT version, applied_at FROM dbo.SchemaMigrations ORDER BY version;

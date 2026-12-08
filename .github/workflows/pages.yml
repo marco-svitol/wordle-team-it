@@ -29,11 +29,6 @@ jobs:
       - name: Configure frontend
         env:
           API_BASE_URL: ${{ vars.API_BASE_URL }}
-          ENTRA_EXTERNAL_TENANT_ID: ${{ vars.ENTRA_EXTERNAL_TENANT_ID }}
-          ENTRA_AUTHORITY: ${{ vars.ENTRA_AUTHORITY }}
-          SPA_CLIENT_ID: ${{ vars.SPA_CLIENT_ID }}
-          API_SCOPE: ${{ vars.API_SCOPE }}
-          SPA_REDIRECT_URI: ${{ vars.SPA_REDIRECT_URI }}
         run: node scripts/write-config.cjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

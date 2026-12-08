@@ -2,14 +2,13 @@ import { app, type HttpRequest, type HttpResponseInit } from "@azure/functions";
 import { authenticate, AuthenticationError, type Player } from "./auth";
 import { SqlUnavailableError } from "./database";
 import { saveResult, validResult } from "./results";
-import { acceptInvite, createInvite, createTeam, getProfile, listTeams, previewInvite, setNickname, teamDetails, TeamError } from "./teams";
+import { acceptInvite, createInvite, createTeam, listTeams, previewInvite, teamDetails, TeamError } from "./teams";
 
 type TeamAction = (player: Player, request: HttpRequest) => Promise<unknown>;
-export function teamHandler(action: TeamAction) {
+function apiHandler(action: (request: HttpRequest) => Promise<unknown>) {
   return async (request: HttpRequest): Promise<HttpResponseInit> => {
     try {
-      const player = await authenticate(request.headers.get("authorization"));
-      return { status: 200, jsonBody: await action(player, request) };
+      return { status: 200, jsonBody: await action(request) };
     } catch (error) {
       if (error instanceof AuthenticationError) return { status: 401, jsonBody: { error: "unauthorized" } };
       if (error instanceof TeamError) return { status: error.status, jsonBody: { error: error.code } };
@@ -17,6 +16,9 @@ export function teamHandler(action: TeamAction) {
       return { status: 500, jsonBody: { error: "internal_error" } };
     }
   };
+}
+export function teamHandler(action: TeamAction) {
+  return apiHandler(async request => action(await authenticate(request.headers.get("authorization")), request));
 }
 async function body(request: HttpRequest): Promise<Record<string, unknown>> {
   try {
@@ -59,13 +61,13 @@ app.http("results", {
   handler: resultHandler({ authenticate, saveResult }),
 });
 
-app.http("profile", {
-  methods: ["GET", "PUT"], authLevel: "anonymous", route: "profile",
-  handler: teamHandler(async (player, request) => request.method === "GET" ? getProfile(player) : setNickname(player, (await body(request)).nickname)),
-});
 app.http("teams", {
   methods: ["GET", "POST"], authLevel: "anonymous", route: "teams",
-  handler: teamHandler(async (player, request) => request.method === "GET" ? listTeams(player) : createTeam(player, (await body(request)).name)),
+  handler: teamHandler(async (player, request) => {
+    if (request.method === "GET") return listTeams(player);
+    const data = await body(request);
+    return createTeam(player, data.name, data.nickname, data.requestId);
+  }),
 });
 app.http("team", {
   methods: ["GET"], authLevel: "anonymous", route: "teams/{id}",
@@ -80,10 +82,10 @@ app.http("acceptInvite", {
   methods: ["POST"], authLevel: "anonymous", route: "invites/accept",
   handler: teamHandler(async (player, request) => {
     const data = await body(request);
-    return acceptInvite(player, data.token, data.confirmed);
+    return acceptInvite(player, data.token, data.confirmed, data.nickname);
   }),
 });
 app.http("previewInvite", {
   methods: ["POST"], authLevel: "anonymous", route: "invites/preview",
-  handler: teamHandler(async (_player, request) => previewInvite((await body(request)).token)),
+  handler: apiHandler(async request => previewInvite((await body(request)).token)),
 });
