@@ -870,6 +870,42 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   }
   var Sa = document.createElement("template");
   Sa.innerHTML = '\n  <style>\n  .setting {\n    display: flex;\n    justify-content: space-between;\n    align-items: center;\n    border-bottom: 1px solid var(--color-tone-4);\n    padding: 16px 0;\n  }\n\n  a, a:visited {\n    color: var(--color-tone-2);\n  }\n\n  .title {\n    font-size: 18px;\n  }\n  .text {\n    padding-right: 8px;\n  }\n  .description {\n    font-size: 12px;\n    color: var(--color-tone-2);\n  }\n\n  #footnote {\n    margin-top: 16px;\n    padding: 16px;\n    color: var(--color-tone-2);\n    font-size: 12px;\n    text-align: right;\n  }\n\n  .credits {\n    padding: 16px 16px 0;\n    font-size: 14px;\n    line-height: 1.5;\n  }\n\n  .credits h2 {\n    margin: 0 0 8px;\n    font-size: 16px;\n  }\n\n  .credits p {\n    margin: 0 0 8px;\n  }\n\n  .credits a {\n    color: var(--color-tone-1);\n  }\n\n  @media only screen and (min-device-width : 320px) and (max-device-width : 480px) {\n    .setting {\n      padding: 16px;\n    }\n  }\n\n  </style>\n  <div class="sections">\n    <section>\n      <div class="setting">\n        <div class="text">\n          <div class="title">Il gioco si fa duro</div>\n          <div class="description">Ogni lettera nota deve essere usata nei tentativi successivi</div>\n        </div>\n        <div class="control">\n          <game-switch id="hard-mode" name="hard-mode"></game-switch>\n        </div>\n      </div>\n      <div class="setting">\n        <div class="text">\n          <div class="title">Tema nero</div>\n        </div>\n        <div class="control">\n          <game-switch id="dark-theme" name="dark-theme"></game-switch>\n        </div>\n      </div>\n      <div class="setting">\n        <div class="text">\n          <div class="title">Colori ad alto contrasto</div>\n        </div>\n        <div class="control">\n          <game-switch id="color-blind-theme" name="color-blind-theme"></game-switch>\n        </div>\n      </div>\n    </section>\n\n    <section>\n      <div class="setting">\n        <div class="text">\n          <div class="title">Feedback</div>\n        </div>\n        <div class="control">\n          <a href="https://github.com/marco-svitol/wordle-team-it/issues/new" target="_blank" rel="noopener" title="github.com/marco-svitol/wordle-team-it">GitHub</a>\n        </div>\n      </div>\n    </section>\n  </div>\n  <section class="credits" aria-labelledby="credits-heading">\n    <h2 id="credits-heading">Crediti</h2>\n    <p>Adattamento italiano <a href="https://pietroppeter.github.io/wordle-it/" target="_blank" rel="noopener">Parle</a> di <a href="https://pietroppeter.github.io/" target="_blank" rel="noopener">Pietro Peterlongo</a>.</p>\n    <p><a href="https://www.nytimes.com/games/wordle/index.html" target="_blank" rel="noopener">Wordle</a> è stato creato da Josh Wardle ed è oggi pubblicato da The New York Times.</p>\n    <p>Dizionari italiani da <a href="https://github.com/napolux/paroleitaliane" target="_blank" rel="noopener">paroleitaliane (napolux)</a> e <a href="https://github.com/sigmasaur/AnagramSolver" target="_blank" rel="noopener">AnagramSolver (sigmasaur)</a>, con spunti da <a href="https://parolette.netlify.app/" target="_blank" rel="noopener">Parolette</a>.</p>\n  </section>\n  <div id="footnote">\n    <div id="puzzle-number"></div>\n    <div id="build-info"></div>\n  </div>\n';
+  Sa.content.querySelector("#footnote").insertAdjacentHTML("beforebegin", `
+    <section class="stats-backup" aria-labelledby="stats-backup-title">
+      <h2 id="stats-backup-title">Backup delle statistiche</h2>
+      <p>Salva una copia delle statistiche personali e della serie per trasferirle su un altro dispositivo.</p>
+      <div class="stats-profile-option" hidden>
+        <label><input type="checkbox" id="include-team-profile"> Includi il profilo squadra</label>
+        <p>Conserva il file in un posto privato. Chi lo ha può usare il tuo profilo squadra.</p>
+      </div>
+      <div class="stats-backup-actions">
+        <button type="button" id="export-statistics">Esporta statistiche</button>
+        <button type="button" id="import-statistics">Importa statistiche</button>
+        <input type="file" id="statistics-file" accept=".json,application/json" hidden>
+      </div>
+      <p id="statistics-feedback" role="status"></p>
+    </section>
+  `);
+  Sa.content.querySelector("style").textContent += `
+    .stats-backup { padding: 16px 16px 0; font-size: 14px; line-height: 1.5; }
+    .stats-backup h2 { margin: 0 0 8px; font-size: 16px; }
+    .stats-backup p { margin: 0 0 8px; }
+    .stats-profile-option { margin: 8px 0 12px; }
+    .stats-profile-option p { font-size: 13px; margin: 4px 0 0; }
+    .stats-backup-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+    .stats-backup button {
+      background: var(--color-tone-5);
+      border: 0;
+      border-radius: 4px;
+      color: inherit;
+      cursor: pointer;
+      font: inherit;
+      min-height: 44px;
+      padding: 6px 12px;
+    }
+    #statistics-feedback:not(:empty) { margin-top: 8px; }
+  `;
+
   var _a = function(e) {
       n(t, e);
       var a = h(t);
@@ -901,7 +937,68 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                           disabled: r
                       }
                   })), a.render()
-              })), this.render()
+              })), this.render();
+              var stats = window.PersonalStatistics;
+              var input = this.shadowRoot.getElementById("statistics-file");
+              var feedback = this.shadowRoot.getElementById("statistics-feedback");
+              var apiBase = config.API_BASE_URL?.replace(/\/$/, "");
+              var includeProfile = this.shadowRoot.getElementById("include-team-profile");
+              this.shadowRoot.querySelector(".stats-profile-option").hidden = !stats.teamProfile(localStorage, apiBase);
+              this.shadowRoot.getElementById("export-statistics").onclick = function() {
+                  try {
+                      var profile = includeProfile.checked ? stats.teamProfile(localStorage, apiBase) : null;
+                      var backup = stats.exportFile(stats.read(localStorage, za()), profile);
+                      var url = URL.createObjectURL(new Blob([backup], { type: "application/json" }));
+                      var link = document.createElement("a");
+                      link.href = url;
+                      link.download = profile ? "par-le-statistiche-e-profilo.json" : "par-le-statistiche.json";
+                      document.body.appendChild(link);
+                      link.click();
+                      link.remove();
+                      setTimeout(() => URL.revokeObjectURL(url), 30000);
+                      feedback.textContent = "Download del backup avviato.";
+                  } catch {
+                      feedback.textContent = "Impossibile esportare le statistiche.";
+                  }
+              };
+              this.shadowRoot.getElementById("import-statistics").onclick = function() { input.click(); };
+              input.onchange = async function() {
+                  var file = input.files[0];
+                  input.value = "";
+                  if (!file) return;
+                  feedback.textContent = "";
+                  var imported;
+                  try {
+                      if (file.size > 16384) throw new Error("Backup too large");
+                      imported = stats.parseBackup(await file.text());
+                  } catch {
+                      feedback.textContent = "Il file non è un backup valido delle statistiche di Par-le in squadra.";
+                      return;
+                  }
+                  if (imported.teamProfile && imported.teamProfile.apiBase !== apiBase) {
+                      feedback.textContent = "Questo profilo squadra appartiene a un altro ambiente di gioco.";
+                      return;
+                  }
+                  var confirmation = imported.teamProfile
+                      ? "Importare le statistiche e usare il profilo squadra del backup su questo browser?"
+                      : "Importare il backup e sostituire le statistiche personali di questo browser?";
+                  var current = stats.teamProfile(localStorage, apiBase);
+                  if (imported.teamProfile && current && current.deviceKey !== imported.teamProfile.deviceKey) {
+                      confirmation += " Il profilo squadra attivo su questo browser verrà sostituito.";
+                  }
+                  if (!a.isConnected || !window.confirm(confirmation)) return;
+                  try {
+                      var game = za();
+                      var completed = ["WIN", "FAIL"].includes(game.gameStatus) ? game.puzzleId : null;
+                      if (stats.restore(localStorage, imported, apiBase, completed)) {
+                          location.reload();
+                          return;
+                      }
+                      feedback.textContent = imported.teamProfile ? "Statistiche e profilo squadra importati." : "Statistiche importate.";
+                  } catch {
+                      feedback.textContent = "Impossibile salvare le statistiche in questo browser.";
+                  }
+              };
           }
       }, {
           key: "render",
@@ -996,45 +1093,6 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
       }
       return a
   }
-  var Wa = "statistics.v2",
-      Ya = "fail",
-      Ja = {
-          currentStreak: 0,
-          maxStreak: 0,
-          guesses: r({
-              1: 0,
-              2: 0,
-              3: 0,
-              4: 0,
-              5: 0,
-              6: 0
-          }, Ya, 0),
-          winPercentage: 0,
-          gamesPlayed: 0,
-          gamesWon: 0,
-          averageGuesses: 0
-      };
-
-  function Ua() {
-      var e = window.localStorage.getItem(Wa) || JSON.stringify(Ja);
-      return JSON.parse(e)
-  }
-
-  function Xa(e) {
-      var a = e.isWin,
-          s = e.isStreak,
-          t = e.numGuesses,
-          o = Ua();
-      a ? (o.guesses[t] += 1, s ? o.currentStreak += 1 : o.currentStreak = 1) : (o.currentStreak = 0, o.guesses.fail += 1), o.maxStreak = Math.max(o.currentStreak, o.maxStreak), o.gamesPlayed += 1, o.gamesWon += a ? 1 : 0, o.winPercentage = Math.round(o.gamesWon / o.gamesPlayed * 100), o.averageGuesses = Math.round(Object.entries(o.guesses).reduce((function(e, a) {
-              var s = y(a, 2),
-                  t = s[0],
-                  o = s[1];
-              return t !== Ya ? e += t * o : e
-          }), 0) / o.gamesWon),
-          function(e) {
-              window.localStorage.setItem(Wa, JSON.stringify(e))
-          }(o)
-  }
   var Ka = document.createElement("template");
   Ka.innerHTML = "\n  <style>\n  .toaster {\n    position: absolute;\n    top: 10%;\n    left: 50%;\n    transform: translate(-50%, 0);\n    pointer-events: none;\n    width: fit-content;\n  }\n  #game-toaster {\n    z-index: ".concat(1e3, ";\n  }\n  #system-toaster {\n    z-index: ").concat(4e3, ';\n  }\n\n  #game {\n    width: 100%;\n    max-width: var(--game-max-width);\n    margin: 0 auto;\n    height: 100%;\n    display: flex;\n    flex-direction: column;\n  }\n  header {\n    display: flex;\n    justify-content: space-between;\n    align-items: center;\n    height: var(--header-height);\n    color: var(--color-tone-1);\n    border-bottom: 1px solid var(--color-tone-4);\n  }\n  header .title {\n    font-weight: 700;\n    font-size: clamp(17px, 5vw, 25px);\n    line-height: 1.05;\n    margin: 0 6px;\n    text-align: center;\n  }\n\n  #board-container {\n    display: flex;\n    justify-content: center;\n    align-items: center;\n    flex-grow: 1;\n    overflow: hidden;\n  }\n  #board {\n    display: grid;\n    grid-template-rows: repeat(6, 1fr);\n    grid-gap: 5px;\n    padding:10px;\n    box-sizing: border-box;\n  }\n  button.icon {\n    background: none;\n    border: none;\n    cursor: pointer;\n  }\n  #debug-tools {\n    position: absolute;\n    bottom: 0;\n  }\n\n  </style>\n  <game-theme-manager>\n    <div id="game">\n      <header>\n        <div class="menu">\n          <button id="help" class="icon">\n            <game-icon icon="help"></game-icon>\n          </button>\n        </div>\n        <div class="title">\n         Par-le in squadra\n        </div>\n        <div class="menu">\n          <button id="settings" class="icon">\n            <game-icon icon="settings"></game-icon>\n          </button>\n        </div>\n      </header>\n        <div id="board-container">\n          <div id="board"></div>\n        </div>\n        <game-keyboard></game-keyboard>\n        <game-modal></game-modal>\n        <game-page></game-page>\n        <div class="toaster" id="game-toaster"></div>\n        <div class="toaster" id="system-toaster"></div>\n    </div>\n  </game-theme-manager>\n  <div id="debug-tools"></div>\n');
   var Va = document.createElement("template");
@@ -1066,12 +1124,12 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
 
           function t() {
               var e;
-              s(this, t), r(p(e = a.call(this)), "tileIndex", 0), r(p(e), "rowIndex", 0), r(p(e), "solution", void 0), r(p(e), "boardState", void 0), r(p(e), "evaluations", void 0), r(p(e), "canInput", !0), r(p(e), "gameStatus", Qa), r(p(e), "letterEvaluations", {}), r(p(e), "$board", void 0), r(p(e), "$keyboard", void 0), r(p(e), "$game", void 0), r(p(e), "today", void 0), r(p(e), "lastPlayedTs", void 0), r(p(e), "lastCompletedTs", void 0), r(p(e), "hardMode", void 0), r(p(e), "dayOffset", void 0), e.attachShadow({
+              s(this, t), r(p(e = a.call(this)), "tileIndex", 0), r(p(e), "rowIndex", 0), r(p(e), "solution", void 0), r(p(e), "boardState", void 0), r(p(e), "evaluations", void 0), r(p(e), "canInput", !0), r(p(e), "gameStatus", Qa), r(p(e), "letterEvaluations", {}), r(p(e), "$board", void 0), r(p(e), "$keyboard", void 0), r(p(e), "$game", void 0), r(p(e), "today", void 0), r(p(e), "lastPlayedTs", void 0), r(p(e), "hardMode", void 0), r(p(e), "dayOffset", void 0), e.attachShadow({
                   mode: "open"
               }), e.today = new Date;
               var o = za(), calendar = window.PuzzleCalendar, todayId = calendar.puzzleId(e.today);
               var savedInProgress = o.gameStatus === Qa && o.boardState?.some(Boolean);
-              return e.lastPlayedTs = o.lastPlayedTs, !o.puzzleId || o.puzzleId !== todayId && !savedInProgress ? (e.boardState = new Array(6).fill(""), e.evaluations = new Array(6).fill(null), e.puzzleId = todayId, e.solution = Pa(e.today), e.dayOffset = calendar.index(e.puzzleId), e.lastCompletedTs = o.lastCompletedTs, e.lastCompletedPuzzleId = o.lastCompletedPuzzleId, e.hardMode = o.hardMode, e.restoringFromLocalStorage = !1, ja({
+              return e.lastPlayedTs = o.lastPlayedTs, !o.puzzleId || o.puzzleId !== todayId && !savedInProgress ? (e.boardState = new Array(6).fill(""), e.evaluations = new Array(6).fill(null), e.puzzleId = todayId, e.solution = Pa(e.today), e.dayOffset = calendar.index(e.puzzleId), e.hardMode = o.hardMode, e.restoringFromLocalStorage = !1, ja({
                   rowIndex: e.rowIndex,
                   boardState: e.boardState,
                   evaluations: e.evaluations,
@@ -1081,7 +1139,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                   lastPlayedTs: null
               }), Da("event", "level_start", {
                   level_name: Fa(e.solution)
-              })) : (e.boardState = o.boardState, e.evaluations = o.evaluations, e.rowIndex = o.rowIndex, e.puzzleId = o.puzzleId, e.solution = o.solution, e.dayOffset = calendar.index(e.puzzleId), e.letterEvaluations = Oa(e.boardState, e.evaluations), e.gameStatus = o.gameStatus, e.lastCompletedTs = o.lastCompletedTs, e.lastCompletedPuzzleId = o.lastCompletedPuzzleId, e.hardMode = o.hardMode, e.gameStatus !== Qa && (e.canInput = !1), e.restoringFromLocalStorage = !0), e
+              })) : (e.boardState = o.boardState, e.evaluations = o.evaluations, e.rowIndex = o.rowIndex, e.puzzleId = o.puzzleId, e.solution = o.solution, e.dayOffset = calendar.index(e.puzzleId), e.letterEvaluations = Oa(e.boardState, e.evaluations), e.gameStatus = o.gameStatus, e.hardMode = o.hardMode, e.gameStatus !== Qa && (e.canInput = !1), e.restoringFromLocalStorage = !0), e
           }
           return o(t, [{
               key: "evaluateRow",
@@ -1137,18 +1195,15 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                           l = n.every((function(e) {
                               return "correct" === e
                           }));
-                      if (i || l) Xa({
-                          isWin: l,
-                          isStreak: !!(this.lastCompletedPuzzleId || this.lastCompletedTs) && 1 === window.PuzzleCalendar.index(this.puzzleId) - window.PuzzleCalendar.index(this.lastCompletedPuzzleId || window.PuzzleCalendar.puzzleId(this.lastCompletedTs)),
-                          numGuesses: this.rowIndex
-                      }), ja({
-                          lastCompletedTs: Date.now(),
-                          lastCompletedPuzzleId: this.puzzleId
-                      }), this.gameStatus = l ? Za : es, Da("event", "level_end", {
-                          level_name: Fa(this.solution),
-                          num_guesses: this.rowIndex,
-                          success: l
-                      });
+                      if (i || l) {
+                          window.PersonalStatistics.record(localStorage, this.puzzleId, l ? this.rowIndex : null, za());
+                          this.gameStatus = l ? Za : es;
+                          Da("event", "level_end", {
+                              level_name: Fa(this.solution),
+                              num_guesses: this.rowIndex,
+                              success: l
+                          });
+                      }
                       this.tileIndex = 0, this.canInput = !1, ja({
                           rowIndex: this.rowIndex,
                           boardState: this.boardState,
@@ -1535,7 +1590,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
               var e;
               return s(this, t), r(p(e = a.call(this)), "stats", {}), r(p(e), "gameApp", void 0), e.attachShadow({
                   mode: "open"
-              }), e.stats = Ua(), e
+              }), e.stats = window.PersonalStatistics.read(localStorage, za()), e
           }
           return o(t, [{
               key: "connectedCallback",

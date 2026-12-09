@@ -26,6 +26,8 @@ jobs:
           for zone in UTC America/Los_Angeles Asia/Tokyo Pacific/Kiritimati; do
             TZ="$zone" node test/calendar.test.js
           done
+      - name: Test statistics backup
+        run: node --test test/statistics.test.js
       - name: Configure frontend
         env:
           API_BASE_URL: ${{ vars.API_BASE_URL }}

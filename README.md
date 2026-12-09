@@ -35,6 +35,18 @@ Per configurazione, rilascio e collaudo della beta consultare il
 [runbook](docs/beta.md). Squadre richiede l'API; il gioco singolo
 e la condivisione rimangono utilizzabili quando non sono disponibili.
 
+## Backup delle statistiche personali
+
+In **Impostazioni → Backup delle statistiche**, usa **Esporta statistiche**
+per ottenere un file JSON con le partite giocate, la distribuzione dei
+tentativi e la serie. Sul nuovo dispositivo, apri la stessa sezione e
+seleziona **Importa statistiche**. L'importazione sostituisce le statistiche
+personali del browser dopo la conferma.
+
+Se vuoi ritrovare anche il nickname, la squadra e i punti già pubblicati,
+seleziona **Includi il profilo squadra** prima dell'esportazione. Conserva
+quel file in un posto privato. Chi lo ha può usare il tuo profilo squadra.
+
 ## English
 
 Par-le in squadra is a beta fork of Pietro Peterlongo’s Italian adaptation
