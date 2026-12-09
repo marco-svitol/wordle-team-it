@@ -1037,6 +1037,23 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   }
   var Ka = document.createElement("template");
   Ka.innerHTML = "\n  <style>\n  .toaster {\n    position: absolute;\n    top: 10%;\n    left: 50%;\n    transform: translate(-50%, 0);\n    pointer-events: none;\n    width: fit-content;\n  }\n  #game-toaster {\n    z-index: ".concat(1e3, ";\n  }\n  #system-toaster {\n    z-index: ").concat(4e3, ';\n  }\n\n  #game {\n    width: 100%;\n    max-width: var(--game-max-width);\n    margin: 0 auto;\n    height: 100%;\n    display: flex;\n    flex-direction: column;\n  }\n  header {\n    display: flex;\n    justify-content: space-between;\n    align-items: center;\n    height: var(--header-height);\n    color: var(--color-tone-1);\n    border-bottom: 1px solid var(--color-tone-4);\n  }\n  header .title {\n    font-weight: 700;\n    font-size: 36px;\n    letter-spacing: 0.2rem;\n    text-transform: uppercase;\n    text-align: center;\n  }\n\n  #board-container {\n    display: flex;\n    justify-content: center;\n    align-items: center;\n    flex-grow: 1;\n    overflow: hidden;\n  }\n  #board {\n    display: grid;\n    grid-template-rows: repeat(6, 1fr);\n    grid-gap: 5px;\n    padding:10px;\n    box-sizing: border-box;\n  }\n  button.icon {\n    background: none;\n    border: none;\n    cursor: pointer;\n  }\n  #debug-tools {\n    position: absolute;\n    bottom: 0;\n  }\n\n  </style>\n  <game-theme-manager>\n    <div id="game">\n      <header>\n        <div class="menu">\n          <button id="help" class="icon">\n            <game-icon icon="help"></game-icon>\n          </button>\n        </div>\n        <div class="title">\n         PAR🇮🇹LE\n        </div>\n        <div class="menu">\n          <button id="settings" class="icon">\n            <game-icon icon="settings"></game-icon>\n          </button>\n        </div>\n      </header>\n        <div id="board-container">\n          <div id="board"></div>\n        </div>\n        <game-keyboard></game-keyboard>\n        <game-modal></game-modal>\n        <game-page></game-page>\n        <div class="toaster" id="game-toaster"></div>\n        <div class="toaster" id="system-toaster"></div>\n    </div>\n  </game-theme-manager>\n  <div id="debug-tools"></div>\n');
+  Ka.content.querySelector("style").textContent += `
+    .next-puzzle {
+      align-self: center;
+      margin: 0 8px 8px;
+      padding: 8px 12px;
+      min-height: 44px;
+      border: 0;
+      border-radius: 4px;
+      background: var(--key-bg-correct);
+      color: var(--key-evaluated-text-color);
+      font: inherit;
+      font-weight: bold;
+      cursor: pointer;
+    }
+  `;
+  Ka.content.querySelector("game-keyboard").insertAdjacentHTML("beforebegin",
+      '<button class="next-puzzle" type="button" hidden>Gioca la parola di oggi</button>');
   var Va = document.createElement("template");
   Va.innerHTML = '\n<button id="reveal">reveal</button>\n<button id="shake">shake</button>\n<button id="bounce">bounce</button>\n<button id="toast">toast</button>\n<button id="modal">modal</button>\n';
   var Qa = "IN_PROGRESS",
@@ -1053,7 +1070,8 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                   mode: "open"
               }), e.today = new Date;
               var o = za(), calendar = window.PuzzleCalendar, todayId = calendar.puzzleId(e.today);
-              return e.lastPlayedTs = o.lastPlayedTs, !o.puzzleId || o.puzzleId !== todayId && o.gameStatus !== Qa ? (e.boardState = new Array(6).fill(""), e.evaluations = new Array(6).fill(null), e.puzzleId = todayId, e.solution = Pa(e.today), e.dayOffset = calendar.index(e.puzzleId), e.lastCompletedTs = o.lastCompletedTs, e.lastCompletedPuzzleId = o.lastCompletedPuzzleId, e.hardMode = o.hardMode, e.restoringFromLocalStorage = !1, ja({
+              var savedInProgress = o.gameStatus === Qa && o.boardState?.some(Boolean);
+              return e.lastPlayedTs = o.lastPlayedTs, !o.puzzleId || o.puzzleId !== todayId && !savedInProgress ? (e.boardState = new Array(6).fill(""), e.evaluations = new Array(6).fill(null), e.puzzleId = todayId, e.solution = Pa(e.today), e.dayOffset = calendar.index(e.puzzleId), e.lastCompletedTs = o.lastCompletedTs, e.lastCompletedPuzzleId = o.lastCompletedPuzzleId, e.hardMode = o.hardMode, e.restoringFromLocalStorage = !1, ja({
                   rowIndex: e.rowIndex,
                   boardState: e.boardState,
                   evaluations: e.evaluations,
@@ -1138,13 +1156,21 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                           solution: this.solution,
                           gameStatus: this.gameStatus,
                           lastPlayedTs: Date.now()
-                      }), (i || l) && window.dispatchEvent(new CustomEvent("puzzle-completed", { detail: { puzzleId: this.puzzleId, attempts: l ? this.rowIndex : null } }))
+                      });
+                      if (i || l) {
+                          this.updateNextPuzzle();
+                          window.dispatchEvent(new CustomEvent("puzzle-completed", { detail: { puzzleId: this.puzzleId, attempts: l ? this.rowIndex : null } }));
+                      }
                   }
               }
           }, {
               key: "addLetter",
               value: function(e) {
-                  this.gameStatus === Qa && (this.canInput && (this.tileIndex >= 5 || (this.boardState[this.rowIndex] += e, this.$board.querySelectorAll("game-row")[this.rowIndex].setAttribute("letters", this.boardState[this.rowIndex]), this.tileIndex += 1)))
+                  if (this.gameStatus !== Qa || !this.canInput || this.tileIndex >= 5) return;
+                  this.boardState[this.rowIndex] += e;
+                  this.$board.querySelectorAll("game-row")[this.rowIndex].setAttribute("letters", this.boardState[this.rowIndex]);
+                  this.tileIndex += 1;
+                  if (this.rowIndex === 0 && this.tileIndex === 1) this.updateNextPuzzle();
               }
           }, {
               key: "removeLetter",
@@ -1152,7 +1178,8 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                   if (this.gameStatus === Qa && this.canInput && !(this.tileIndex <= 0)) {
                       this.boardState[this.rowIndex] = this.boardState[this.rowIndex].slice(0, this.boardState[this.rowIndex].length - 1);
                       var e = this.$board.querySelectorAll("game-row")[this.rowIndex];
-                      this.boardState[this.rowIndex] ? e.setAttribute("letters", this.boardState[this.rowIndex]) : e.removeAttribute("letters"), e.removeAttribute("invalid"), this.tileIndex -= 1
+                      this.boardState[this.rowIndex] ? e.setAttribute("letters", this.boardState[this.rowIndex]) : e.removeAttribute("letters"), e.removeAttribute("invalid"), this.tileIndex -= 1;
+                      if (this.rowIndex === 0 && this.tileIndex === 0) this.updateNextPuzzle();
                   }
               }
           }, {
@@ -1179,6 +1206,25 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                   this.$board.style.width = "".concat(a, "px"), this.$board.style.height = "".concat(s, "px")
               }
           }, {
+              key: "newPuzzleAvailable",
+              value: function(now = Date.now()) {
+                  var inProgress = this.gameStatus === Qa && (this.rowIndex > 0 || this.tileIndex > 0);
+                  return !inProgress && window.PuzzleCalendar.puzzleId(now) > this.puzzleId;
+              }
+          }, {
+              key: "updateNextPuzzle",
+              value: function(now) {
+                  var available = this.newPuzzleAvailable(now);
+                  this.$game.querySelector(".next-puzzle").hidden = !available;
+                  var stats = this.$game.querySelector("game-modal game-stats");
+                  if (stats) stats.shadowRoot.querySelector(".next-puzzle").hidden = !available;
+              }
+          }, {
+              key: "openNextPuzzle",
+              value: function() {
+                  if (this.newPuzzleAvailable()) location.reload();
+              }
+          }, {
               key: "showStatsModal",
               value: function() {
                   var e = this.$game.querySelector("game-modal");
@@ -1193,6 +1239,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                   }
                   e.shadowRoot.querySelector(".content").classList.remove("closing");
                   e.setAttribute("open", "");
+                  this.updateNextPuzzle();
                   window.dispatchEvent(new CustomEvent("game-results-opened", {
                       detail: { stats: a }
                   }));
@@ -1211,6 +1258,17 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                   this.shadowRoot.appendChild(Ka.content.cloneNode(!0)), this.$game = this.shadowRoot.querySelector("#game"), this.$board = this.shadowRoot.querySelector("#board"), this.$keyboard = this.shadowRoot.querySelector("game-keyboard"), this.sizeBoard(), this.lastPlayedTs || setTimeout((function() {
                       if (!e.$game.querySelector("game-modal").hasAttribute("open")) e.showHelpModal()
                   }), 100);
+                  this.$game.querySelector(".next-puzzle").addEventListener("click", this.openNextPuzzle.bind(this));
+                  this.checkPuzzleDay = function() {
+                      clearTimeout(e.puzzleDayTimer);
+                      var now = Date.now();
+                      e.updateNextPuzzle(now);
+                      e.puzzleDayTimer = setTimeout(e.checkPuzzleDay, window.PuzzleCalendar.nextMidnight(now) - now);
+                  };
+                  this.checkPuzzleDay();
+                  window.addEventListener("pageshow", this.checkPuzzleDay);
+                  window.addEventListener("focus", this.checkPuzzleDay);
+                  document.addEventListener("visibilitychange", this.checkPuzzleDay);
                   for (var a = 0; a < 6; a++) {
                       var s = document.createElement("game-row");
                       s.setAttribute("letters", this.boardState[a]), s.setAttribute("length", 5), this.evaluations[a] && (s.evaluation = this.evaluations[a]), this.$board.appendChild(s)
@@ -1251,7 +1309,12 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
               }
           }, {
               key: "disconnectedCallback",
-              value: function() {}
+              value: function() {
+                  clearTimeout(this.puzzleDayTimer);
+                  window.removeEventListener("pageshow", this.checkPuzzleDay);
+                  window.removeEventListener("focus", this.checkPuzzleDay);
+                  document.removeEventListener("visibilitychange", this.checkPuzzleDay);
+              }
           }, {
               key: "debugTools",
               value: function() {
@@ -1401,7 +1464,21 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   customElements.define("game-keyboard", ds);
   var cs = document.createElement("template");
   cs.innerHTML = '\n  <style>\n    .container {\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      justify-content: center;\n      padding: 16px 0; \n    }\n    h1 {\n      font-weight: 700;\n      font-size: 16px;\n      letter-spacing: 0.5px;\n      text-transform: uppercase;\n      text-align: center;\n      margin-bottom: 10px;\n    }\n  \n    #statistics {\n      display: flex;\n      margin-bottom: \n    }\n\n    .statistic-container {\n      flex: 1;\n    }\n\n    .statistic-container .statistic {\n      font-size: 36px;\n      font-weight: 400;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      text-align: center;\n      letter-spacing: 0.05em;\n      font-variant-numeric: proportional-nums;\n    }\n\n    .statistic.timer {\n      font-variant-numeric: initial;\n    }\n\n    .statistic-container .label {\n      font-size: 12px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      text-align: center;\n    }\n\n    #guess-distribution {\n      width: 80%;\n    }\n\n    .graph-container {\n      width: 100%;\n      height: 20px;\n      display: flex;\n      align-items: center;\n      padding-bottom: 4px;\n      font-size: 14px;\n      line-height: 20px;\n    }\n\n    .graph-container .graph {\n      width: 100%;\n      height: 100%;\n      padding-left: 4px;\n    }\n\n    .graph-container .graph .graph-bar {\n      height: 100%;\n      /* Assume no wins */\n      width: 0%;\n      position: relative;\n      background-color: var(--color-absent);\n      display: flex;\n      justify-content: center;\n    }\n\n    .graph-container .graph .graph-bar.highlight {\n      background-color: var(--color-correct);\n    }\n\n    .graph-container .graph .graph-bar.align-right {\n      justify-content: flex-end;\n      padding-right: 8px;\n    }\n\n    .graph-container .graph .num-guesses {\n      font-weight: bold;\n      color: var(--tile-text-color);\n    }\n\n    #statistics,\n    #guess-distribution {\n      padding-bottom: 10px;\n    }\n\n    .footer {\n      display: flex;\n      width: 100%;\n    }\n\n    .countdown {\n      border-right: 1px solid var(--color-tone-1);\n      padding-right: 12px;\n      width: 50%;\n    }\n\n    .share {\n      display: flex;\n      justify-content: center;\n      align-items: center;\n      padding-left: 12px;\n      width: 50%;\n    }\n\n    button#share-button {\n      background-color: var(--key-bg-correct);\n      color: var(--key-evaluated-text-color);\n      font-family: inherit;\n      font-weight: bold;\n      border-radius: 4px;\n      cursor: pointer;\n      border: none;\n      user-select: none;\n      display: flex;\n      justify-content: center;\n      align-items: center;\n      text-transform: uppercase;\n      -webkit-tap-highlight-color: rgba(0,0,0,0.3);\n      width: 80%;\n      font-size: 20px;\n      height: 52px;\n      -webkit-filter: brightness(100%);\n    }\n    button#share-button:hover {\n      opacity: 0.9;\n    }\n    button#share-button game-icon {\n      width: 24px;\n      height: 24px;\n      padding-left: 8px;\n    }\n  </style>\n\n  <div class="container">\n    <h1 id="stats-title">Statistiche</h1>\n    <p id="team-membership" role="status">Non fai parte di una squadra.</p>\n    <div id="statistics"></div>\n    <h1>Distribuzione dei tentativi</h1>\n    <div id="guess-distribution"></div>\n    <div class="footer">\n      <div class="countdown">\n        <h1>Prossimo PARLE</h1>\n        <div id="timer">\n          <div class="statistic-container">\n            <div class="statistic timer">\n              <countdown-timer></countdown-timer>\n            </div>\n          </div>\n        </div>\n      </div>\n      <div class="share">\n        <button id="share-button">\n          Condividi \n        </button>\n      </div>\n    </div>\n  </div>\n';
+  cs.content.querySelector("#stats-title").insertAdjacentHTML("afterend",
+      '<button class="next-puzzle" type="button" hidden>Gioca la parola di oggi</button>');
   cs.content.querySelector("style").textContent += `
+    .next-puzzle {
+      margin: 0 0 12px;
+      padding: 8px 12px;
+      min-height: 44px;
+      border: 0;
+      border-radius: 4px;
+      background: var(--key-bg-correct);
+      color: var(--key-evaluated-text-color);
+      font: inherit;
+      font-weight: bold;
+      cursor: pointer;
+    }
     #stats-title { max-width: calc(100% - 48px); overflow-wrap: anywhere; }
     #team-membership { text-align: center; margin: 0 0 12px; }
     #statistics { width: 100%; }
@@ -1440,6 +1517,9 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
               value: function() {
                   var e = this;
                   this.shadowRoot.appendChild(cs.content.cloneNode(!0));
+                  this.shadowRoot.querySelector(".next-puzzle").addEventListener("click", function() {
+                      e.gameApp.openNextPuzzle();
+                  });
                   for (var a = this.shadowRoot.getElementById("statistics"), s = this.shadowRoot.getElementById("guess-distribution"), t = Math.max.apply(Math, g(Object.values(this.stats.guesses))), o = 1; o < Object.keys(this.stats.guesses).length; o++) {
                       var r = o,
                           n = this.stats.guesses[o],
