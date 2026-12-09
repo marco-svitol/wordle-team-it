@@ -25,3 +25,4 @@
 .team-panel .own-result { font-weight: bold; background: var(--color-tone-6); }
 .team-panel .points-legend { margin-top: 14px; }
 .team-panel summary { cursor: pointer; }
+.team-panel .rank-message { padding: 10px 12px; border-radius: 6px; background: var(--color-tone-6); line-height: 1.4; }

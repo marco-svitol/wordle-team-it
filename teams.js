@@ -79,6 +79,7 @@
       case "invalid_invite": return "Questo invito non è valido o è scaduto.";
       case "invalid_input": return "Controlla il nome e il nickname.";
       case "invalid_puzzle": return "Il riepilogo è disponibile per la sfida di oggi e quella di ieri.";
+      case "storage_unavailable":
       case "sql_unavailable": return "Le squadre non sono disponibili in questo momento. Riprova tra poco.";
       default: return "Operazione non riuscita. Riprova tra poco.";
     }
@@ -293,13 +294,10 @@
           standingsTable(data.members, "Classifica settimanale", "Punti della settimana"),
           standingsTable(data.allTimeMembers ?? [], "Classifica di sempre", "Punti totali"),
         ];
-        var weeklyRank = data.members.find(member => member.isYou)?.rank;
+        var ownWeek = data.members.find(member => member.isYou);
         var allTimeRank = data.allTimeMembers?.find(member => member.isYou)?.rank;
-        if (weeklyRank) {
-          var position = document.createElement("p");
-          position.textContent = "La tua posizione: " + weeklyRank + "º posto questa settimana"
-            + (allTimeRank ? " e " + allTimeRank + "º posto nella classifica di sempre." : ".");
-          rankings.unshift(position);
+        if (ownWeek) {
+          rankings.unshift(positionMessage(ownWeek, data.members, allTimeRank));
         }
         ranking.replaceChildren(...rankings);
         var pending = PendingResults.read(localStorage).some(item => item.account === deviceKey && item.puzzleId === puzzleId);
@@ -329,6 +327,34 @@
       }
     }
     loadStandings();
+  }
+  function positionMessage(own, members, allTimeRank) {
+    var position = document.createElement("p");
+    var icon = document.createElement("span");
+    icon.setAttribute("aria-hidden", "true");
+    var comment;
+    if (members.length === 1) {
+      icon.textContent = "🌱";
+      comment = "Si parte! Invita qualcuno a giocare.";
+    } else if (own.rank === 1 && members.every(member => member.rank === 1)) {
+      icon.textContent = "🤝";
+      comment = "Tutti alla pari. Chi farà il primo scatto?";
+    } else if (own.rank === 1) {
+      icon.textContent = "🏆";
+      comment = members.some(member => !member.isYou && member.rank === 1)
+        ? "Sei in testa a pari merito. Chi la spunterà?"
+        : "Sei in vetta! Ora prova a tenerti il primo posto.";
+    } else if (own.rank === members[members.length - 1].rank) {
+      icon.textContent = "💪";
+      comment = "La rimonta comincia dal prossimo PARLE!";
+    } else {
+      icon.textContent = "🎯";
+      comment = "Un buon PARLE può farti guadagnare posizioni!";
+    }
+    position.className = "rank-message";
+    position.append(icon, " " + own.rank + "º posto questa settimana"
+      + (allTimeRank ? " · " + allTimeRank + "º di sempre. " : ". ") + comment);
+    return position;
   }
   function standingsTable(members, title, pointsHeading) {
     var table = document.createElement("table");

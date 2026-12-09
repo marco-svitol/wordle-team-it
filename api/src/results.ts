@@ -1,5 +1,4 @@
-import sql from "mssql";
-import { withDatabase } from "./database";
+import { activeStore, directory, profileKey, resultPartition, statusOf, timestamp, type Store } from "./table-store";
 import type { Player } from "./auth";
 
 const calendar: { puzzleId(date: Date | number): string; index(id: string): number } = require("./calendar.js");
@@ -15,34 +14,30 @@ export function validResult(value: unknown): value is Result {
     (result.attempts === null || Number.isInteger(result.attempts) && result.attempts >= 1 && result.attempts <= 6);
 }
 
-export async function saveResult(player: Player, result: Result, now = new Date()): Promise<ResultOutcome> {
+export async function storeResult(store: Store, player: Player, result: Result, now = new Date()): Promise<ResultOutcome> {
+  const key = player.id.toString("hex");
+  const profile = await store.get(directory, profileKey(key));
+  if (!profile) return "profile_required";
+  const partition = resultPartition(key);
+  const existing = await store.get(partition, result.puzzleId);
+  const attempts = result.attempts ?? 0;
+  if (existing) return existing.attempts === attempts ? "saved" : "conflict";
   const difference = calendar.index(calendar.puzzleId(now)) - calendar.index(result.puzzleId);
-  return withDatabase(async pool => {
-    const response = await pool.request()
-      .input("player", sql.VarBinary(32), player.id)
-      .input("puzzle", sql.Date, new Date(result.puzzleId + "T00:00:00Z"))
-      .input("attempts", sql.TinyInt, result.attempts)
-      .input("allowed", sql.Bit, difference === 0 || difference === 1)
-      .query(`SET XACT_ABORT ON;
-        BEGIN TRANSACTION;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Profiles WITH (UPDLOCK, HOLDLOCK) WHERE player_id=@player)
-        BEGIN
-          COMMIT TRANSACTION;
-          SELECT 'profile_required' AS result;
-          RETURN;
-        END;
-        DECLARE @existing tinyint, @found bit = 0, @result varchar(10);
-        SELECT @existing=attempts, @found=1 FROM dbo.Results WITH (UPDLOCK, HOLDLOCK)
-          WHERE player_id=@player AND puzzle_id=@puzzle;
-        IF @found = 1
-          SET @result = CASE WHEN @existing=@attempts OR (@existing IS NULL AND @attempts IS NULL) THEN 'saved' ELSE 'conflict' END;
-        ELSE IF @allowed = 0 SET @result = 'expired';
-        ELSE BEGIN
-          INSERT dbo.Results (player_id, puzzle_id, attempts) VALUES (@player, @puzzle, @attempts);
-          SET @result = 'saved';
-        END;
-        COMMIT TRANSACTION;
-        SELECT @result AS result;`);
-    return response.recordset[0].result as ResultOutcome;
-  });
+  if (difference !== 0 && difference !== 1) return "expired";
+  try {
+    await store.create({
+      partitionKey: partition, rowKey: result.puzzleId, attempts,
+      createdAt: timestamp(now), membership: String(profile.membership ?? ""),
+    });
+    return "saved";
+  } catch (error) {
+    if (statusOf(error) !== 409) throw error;
+    const winner = await store.get(partition, result.puzzleId);
+    if (!winner) throw error;
+    return winner.attempts === attempts ? "saved" : "conflict";
+  }
+}
+
+export async function saveResult(player: Player, result: Result, now?: Date) {
+  return storeResult(await activeStore(), player, result, now);
 }

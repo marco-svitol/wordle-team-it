@@ -32,6 +32,29 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 az sql server firewall-rule create --resource-group "$SQL_RESOURCE_GROUP" --server "$SQL_SERVER_NAME" --name "$rule" --start-ip-address "$SQL_ADMIN_IP" --end-ip-address "$SQL_ADMIN_IP" --only-show-errors >/dev/null
 sqlcmd=(sqlcmd -S "tcp:${SQL_SERVER_FQDN},1433" -d "$SQL_DATABASE_NAME" -G -b -l 60)
+case "${1:-}" in
+  --table-check)
+    node "$root/../api/scripts/import-table.cjs" --check
+    exit
+    ;;
+  --table-cutover)
+    "${sqlcmd[@]}" -Q "IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = '$SQL_IDENTITY_NAME' AND type = 'E' AND sid = CONVERT(binary(16), CONVERT(uniqueidentifier, '$SQL_MANAGED_IDENTITY_CLIENT_ID'))) THROW 50000, 'SQL principal does not match managed identity client ID', 1; DENY CONNECT, INSERT, UPDATE, DELETE TO [$SQL_IDENTITY_NAME]; DENY UPDATE ON dbo.Teams (owner_id) TO [$SQL_IDENTITY_NAME];"
+    node "$root/../api/scripts/import-table.cjs" --apply
+    exit
+    ;;
+  --table-abort)
+    "${sqlcmd[@]}" -Q "REVOKE CONNECT, INSERT, UPDATE, DELETE FROM [$SQL_IDENTITY_NAME]; GRANT CONNECT TO [$SQL_IDENTITY_NAME]; GRANT UPDATE ON dbo.Teams (owner_id) TO [$SQL_IDENTITY_NAME];"
+    exit
+    ;;
+  "")
+    ;;
+  *)
+    printf 'Unknown operation
+' >&2
+    exit 1
+    ;;
+esac
+
 "${sqlcmd[@]}" -Q "IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = '$SQL_IDENTITY_NAME') CREATE USER [$SQL_IDENTITY_NAME] FROM EXTERNAL PROVIDER; IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = '$SQL_IDENTITY_NAME' AND type = 'E' AND sid = CONVERT(binary(16), CONVERT(uniqueidentifier, '$SQL_MANAGED_IDENTITY_CLIENT_ID'))) THROW 50000, 'SQL principal does not match managed identity client ID', 1;"
 bash "$root/migrate.sh"
 "${sqlcmd[@]}" -Q "GRANT SELECT, INSERT, UPDATE ON dbo.Profiles TO [$SQL_IDENTITY_NAME]; GRANT SELECT, INSERT ON dbo.Teams TO [$SQL_IDENTITY_NAME]; GRANT UPDATE ON dbo.Teams (owner_id) TO [$SQL_IDENTITY_NAME]; GRANT SELECT, INSERT, DELETE ON dbo.Members TO [$SQL_IDENTITY_NAME]; GRANT SELECT, INSERT, DELETE ON dbo.Invites TO [$SQL_IDENTITY_NAME]; GRANT SELECT, INSERT ON dbo.Results TO [$SQL_IDENTITY_NAME];"
