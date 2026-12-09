@@ -1066,13 +1066,8 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
       return window.PuzzleCalendar.index(window.PuzzleCalendar.puzzleId(a)) - window.PuzzleCalendar.index(window.PuzzleCalendar.puzzleId(e))
   }
 
-  function Pa(e) {
-      var a, s = Na(e);
-      return a = s % Aa.length, Aa[a]
-  }
-
-  function Na(e) {
-      return window.PuzzleCalendar.index(window.PuzzleCalendar.puzzleId(e))
+  function Pa(date) {
+      return window.DailySolutions.wordFor(window.PuzzleCalendar.puzzleId(date), Aa);
   }
   var Ha, Ga = "abcdefghijklmnopqrstuvwxyz";
 
@@ -1097,7 +1092,11 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   Ka.innerHTML = "\n  <style>\n  .toaster {\n    position: absolute;\n    top: 10%;\n    left: 50%;\n    transform: translate(-50%, 0);\n    pointer-events: none;\n    width: fit-content;\n  }\n  #game-toaster {\n    z-index: ".concat(1e3, ";\n  }\n  #system-toaster {\n    z-index: ").concat(4e3, ';\n  }\n\n  #game {\n    width: 100%;\n    max-width: var(--game-max-width);\n    margin: 0 auto;\n    height: 100%;\n    display: flex;\n    flex-direction: column;\n  }\n  header {\n    display: flex;\n    justify-content: space-between;\n    align-items: center;\n    height: var(--header-height);\n    color: var(--color-tone-1);\n    border-bottom: 1px solid var(--color-tone-4);\n  }\n  header .title {\n    font-weight: 700;\n    font-size: clamp(17px, 5vw, 25px);\n    line-height: 1.05;\n    margin: 0 6px;\n    text-align: center;\n  }\n\n  #board-container {\n    display: flex;\n    justify-content: center;\n    align-items: center;\n    flex-grow: 1;\n    overflow: hidden;\n  }\n  #board {\n    display: grid;\n    grid-template-rows: repeat(6, 1fr);\n    grid-gap: 5px;\n    padding:10px;\n    box-sizing: border-box;\n  }\n  button.icon {\n    background: none;\n    border: none;\n    cursor: pointer;\n  }\n  #debug-tools {\n    position: absolute;\n    bottom: 0;\n  }\n\n  </style>\n  <game-theme-manager>\n    <div id="game">\n      <header>\n        <div class="menu">\n          <button id="help" class="icon">\n            <game-icon icon="help"></game-icon>\n          </button>\n        </div>\n        <div class="title">\n         Par-le in squadra\n        </div>\n        <div class="menu">\n          <button id="settings" class="icon">\n            <game-icon icon="settings"></game-icon>\n          </button>\n        </div>\n      </header>\n        <div id="board-container">\n          <div id="board"></div>\n        </div>\n        <game-keyboard></game-keyboard>\n        <game-modal></game-modal>\n        <game-page></game-page>\n        <div class="toaster" id="game-toaster"></div>\n        <div class="toaster" id="system-toaster"></div>\n    </div>\n  </game-theme-manager>\n  <div id="debug-tools"></div>\n');
   var Va = document.createElement("template");
   Va.innerHTML = '\n<button id="reveal">reveal</button>\n<button id="shake">shake</button>\n<button id="bounce">bounce</button>\n<button id="toast">toast</button>\n<button id="modal">modal</button>\n';
+  Ka.content.querySelector("#help").insertAdjacentHTML("afterend",
+      '<button id="open-stats" class="icon" type="button" aria-label="Statistiche" title="Statistiche"><game-icon icon="statistics"></game-icon></button>');
   Ka.content.querySelector("style").textContent += `
+    header .menu:first-child { display: flex; align-items: center; }
+    header .menu:first-child .icon { display: grid; place-items: center; width: 36px; min-height: 44px; padding: 0; }
     .next-puzzle {
       align-self: center;
       margin: 0 8px 8px;
@@ -1313,6 +1312,11 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                   this.shadowRoot.appendChild(Ka.content.cloneNode(!0)), this.$game = this.shadowRoot.querySelector("#game"), this.$board = this.shadowRoot.querySelector("#board"), this.$keyboard = this.shadowRoot.querySelector("game-keyboard"), this.sizeBoard(), this.lastPlayedTs || setTimeout((function() {
                       if (!e.$game.querySelector("game-modal").hasAttribute("open")) e.showHelpModal()
                   }), 100);
+                  var statsButton = this.shadowRoot.getElementById("open-stats");
+                  statsButton.addEventListener("click", this.showStatsModal.bind(this));
+                  statsButton.addEventListener("keydown", function(event) {
+                      if (event.key === "Enter") event.stopPropagation();
+                  });
                   this.$game.querySelector(".next-puzzle").addEventListener("click", this.openNextPuzzle.bind(this));
                   this.checkPuzzleDay = function() {
                       clearTimeout(e.puzzleDayTimer);
@@ -1469,7 +1473,8 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                       var s = a.target.closest("button");
                       s && e.$keyboard.contains(s) && e.dispatchKeyPressEvent(s.dataset.key)
                   })), window.addEventListener("keydown", (function(a) {
-                      if (!0 !== a.repeat && !document.querySelector(".team-dialog[open]")) {
+                      if (!a.repeat && !document.querySelector(".team-dialog[open]") &&
+                          !e.getRootNode().querySelector("game-modal[open], game-page[open]")) {
                           var s = a.key,
                               t = a.metaKey,
                               o = a.ctrlKey;
@@ -1567,7 +1572,10 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
     :host([team-summary]) .statistic.timer { font-size: 18px; }
     :host([team-summary]) .share { justify-content: flex-end; }
     :host([team-summary]) .share button { padding: 6px; color: inherit; background: transparent; font-size: 13px; font-weight: 400; text-decoration: underline; }
+    .report-word { align-self: flex-start; margin-top: 12px; color: inherit; font-size: 13px; }
   `;
+  cs.content.querySelector(".container").insertAdjacentHTML("beforeend",
+      '<a class="report-word" target="_blank" rel="noopener" hidden>Segnala questa parola</a>');
   cs.content.querySelector("#stats-title").insertAdjacentHTML("afterend",
       '<button class="next-puzzle" type="button" hidden>Gioca la parola di oggi</button>');
   var ps = document.createElement("template");
@@ -1620,6 +1628,14 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                       r.querySelector(".label").textContent = t, r.querySelector(".statistic").textContent = o, a.appendChild(r)
                   }));
                   if (!this.hasAttribute("completed")) return;
+
+                  var report = this.shadowRoot.querySelector(".report-word");
+                  var issue = new URL("https://github.com/marco-svitol/wordle-team-it/issues/new");
+                  issue.searchParams.set("title", "Segnalazione parola – partita n°" + this.gameApp.dayOffset);
+                  issue.searchParams.set("body", "Partita n°" + this.gameApp.dayOffset + " del " + this.gameApp.puzzleId +
+                      " (Europe/Rome).\n\nDescrivi qui il problema con la parola.");
+                  report.href = issue.href;
+                  report.hidden = false;
 
                   var share = this.shadowRoot.getElementById("share-button");
                   var copy = this.shadowRoot.getElementById("copy-result");
@@ -1763,6 +1779,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   var xs = document.createElement("template");
   xs.innerHTML = '\n  <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24">\n    <path fill=var(--color-tone-3) />\n  </svg>\n';
   var zs = {
+          statistics: "M4 13h4v7H4zM10 8h4v12h-4zM16 4h4v16h-4z",
           help: "M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z",
           settings: "M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z",
           backspace: "M22 3H7c-.69 0-1.23.35-1.59.88L0 12l5.41 8.11c.36.53.9.89 1.59.89h15c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H7.07L2.4 12l4.66-7H22v14zm-11.59-2L14 13.41 17.59 17 19 15.59 15.41 12 19 8.41 17.59 7 14 10.59 10.41 7 9 8.41 12.59 12 9 15.59z",
