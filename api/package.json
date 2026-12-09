@@ -11,12 +11,11 @@
     "test": "npm run build && node --test test/*.test.cjs"
   },
   "dependencies": {
+    "@azure/data-tables": "^13.3.2",
     "@azure/functions": "^4.7.2",
-    "@azure/identity": "^4.7.0",
-    "mssql": "^11.0.1"
+    "@azure/identity": "^4.7.0"
   },
   "devDependencies": {
-    "@types/mssql": "^9.1.7",
     "@types/node": "^22.0.0",
     "typescript": "^5.9.3"
   }

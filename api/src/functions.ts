@@ -1,6 +1,6 @@
 import { app, type HttpRequest, type HttpResponseInit } from "@azure/functions";
 import { authenticate, AuthenticationError, type Player } from "./auth";
-import { SqlUnavailableError } from "./database";
+import { storageUnavailable } from "./table-store";
 import { saveResult, validResult } from "./results";
 import { acceptInvite, createInvite, createTeam, leaveTeam, listTeams, previewInvite, teamDetails, TeamError } from "./teams";
 
@@ -12,7 +12,7 @@ function apiHandler(action: (request: HttpRequest) => Promise<unknown>) {
     } catch (error) {
       if (error instanceof AuthenticationError) return { status: 401, jsonBody: { error: "unauthorized" } };
       if (error instanceof TeamError) return { status: error.status, jsonBody: { error: error.code } };
-      if (error instanceof SqlUnavailableError) return { status: 503, headers: { "Retry-After": "30" }, jsonBody: { error: "sql_unavailable" } };
+      if (storageUnavailable(error)) return { status: 503, headers: { "Retry-After": "5" }, jsonBody: { error: "storage_unavailable" } };
       return { status: 500, jsonBody: { error: "internal_error" } };
     }
   };
@@ -40,7 +40,7 @@ export function resultHandler(deps: { authenticate: typeof authenticate; saveRes
         { status: 409, jsonBody: { error: outcome } };
     } catch (error) {
       if (error instanceof AuthenticationError) return { status: 401, jsonBody: { error: "unauthorized" } };
-      if (error instanceof SqlUnavailableError) return { status: 503, headers: { "Retry-After": "30" }, jsonBody: { error: "sql_unavailable" } };
+      if (storageUnavailable(error)) return { status: 503, headers: { "Retry-After": "5" }, jsonBody: { error: "storage_unavailable" } };
       return { status: 500, jsonBody: { error: "internal_error" } };
     }
   };

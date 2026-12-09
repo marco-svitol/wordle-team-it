@@ -844,7 +844,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
           }
           return e
       }))),
-      wa = "gameState",
+      wa = "gameState.v2",
       xa = {
           boardState: null,
           evaluations: null,
@@ -996,7 +996,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
       }
       return a
   }
-  var Wa = "statistics",
+  var Wa = "statistics.v2",
       Ya = "fail",
       Ja = {
           currentStreak: 0,
@@ -1053,17 +1053,6 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                   mode: "open"
               }), e.today = new Date;
               var o = za(), calendar = window.PuzzleCalendar, todayId = calendar.puzzleId(e.today);
-              if (!o.puzzleId && o.lastPlayedTs && o.solution) {
-                  var legacyId = calendar.puzzleId(o.lastPlayedTs);
-                  if (o.solution === Pa(new Date(o.lastPlayedTs))) {
-                      o.puzzleId = legacyId;
-                      ja({puzzleId: legacyId});
-                  } else {
-                      var history = JSON.parse(window.localStorage.getItem("legacyGameHistory") || "[]");
-                      if (!history.some(function(item) { return JSON.stringify(item) === JSON.stringify(o); })) history.push(o);
-                      window.localStorage.setItem("legacyGameHistory", JSON.stringify(history));
-                  }
-              }
               return e.lastPlayedTs = o.lastPlayedTs, !o.puzzleId || o.puzzleId !== todayId && o.gameStatus !== Qa ? (e.boardState = new Array(6).fill(""), e.evaluations = new Array(6).fill(null), e.puzzleId = todayId, e.solution = Pa(e.today), e.dayOffset = calendar.index(e.puzzleId), e.lastCompletedTs = o.lastCompletedTs, e.lastCompletedPuzzleId = o.lastCompletedPuzzleId, e.hardMode = o.hardMode, e.restoringFromLocalStorage = !1, ja({
                   rowIndex: e.rowIndex,
                   boardState: e.boardState,

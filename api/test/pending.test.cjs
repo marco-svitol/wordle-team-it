@@ -28,3 +28,11 @@ test("expired results remain visible", async () => {
   assert.equal(queue.read(store)[0].status, "expired");
   assert.equal(queue.read(store).length, 1);
 });
+test("the new beta leaves old pending results out of synchronization", async () => {
+  const store = storage();
+  const previous = JSON.stringify([{ account: "account-a", puzzleId: "2026-07-12", attempts: 2, status: "pending" }]);
+  store.setItem("teamPendingResults.v1", previous);
+  await queue.flush(store, "account-a", async () => assert.fail("A previous beta result was sent"));
+  assert.deepEqual(queue.read(store), []);
+  assert.equal(store.getItem("teamPendingResults.v1"), previous);
+});

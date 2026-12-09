@@ -4,10 +4,8 @@
 
 Il puzzle cambia a mezzanotte di Europe/Rome. Una partita iniziata
 conserva il proprio giorno anche dopo mezzanotte, fino al completamento.
-Le statistiche locali esistenti non vengono cancellate. I salvataggi
-precedenti senza `puzzleId` vengono associati al calendario solo se la
-soluzione corrisponde alla data romana del loro timestamp; quelli
-discordanti sono conservati in `legacyGameHistory` nel localStorage.
+La beta con Table Storage riparte con nuovi salvataggi nel browser.
+Partite e statistiche della beta precedente restano fuori dalla nuova beta.
 
 Per verificare il calendario con Node.js:
 
@@ -25,7 +23,7 @@ rilascio. Il workflow non modifica risorse Azure.
 In Impostazioni, la versione del frontend viene da `package.json` e la
 build corrisponde al commit pubblicato da GitHub Pages.
 
-Per configurazione, migrazioni e collaudo della beta consultare il
+Per configurazione, rilascio e collaudo della beta consultare il
 [runbook](docs/beta.md). Squadre richiede l'API; il gioco singolo
 e la condivisione rimangono utilizzabili quando non sono disponibili.
 

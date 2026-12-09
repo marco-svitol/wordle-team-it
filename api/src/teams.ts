@@ -1,248 +1,233 @@
-import sql from "mssql";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Player } from "./auth";
-import { withDatabase } from "./database";
+import {
+  activeStore, contention, directory, inviteKey, memberPrefix, profileKey, resultPartition, teamKey,
+  update, StorageUnavailableError, type Change, type Row, type Store,
+} from "./table-store";
 
 const calendar: { puzzleId(date: Date | number): string; index(id: string): number } = require("./calendar.js");
-const teamLimit = 1;
 export class TeamError extends Error {
   constructor(public status: number, public code: string) { super(code); }
 }
-function identity(request: sql.Request, player: Player): sql.Request {
-  return request.input("player", sql.VarBinary(32), player.id);
-}
+
 function text(value: unknown, max: number): string {
   if (typeof value !== "string" || !value.trim() || value.trim().length > max) throw new TeamError(400, "invalid_input");
   return value.trim();
 }
 function teamId(value: unknown): string {
   if (typeof value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) throw new TeamError(400, "invalid_team");
-  return value;
+  return value.toLowerCase();
 }
-// Take the player's profile lock before checking or changing their memberships.
-const lockedProfile = `SELECT 1 FROM dbo.Profiles WITH (UPDLOCK, HOLDLOCK) WHERE player_id=@player`;
-const hasMembership = `EXISTS (SELECT 1 FROM dbo.Members WHERE player_id=@player)`;
-
-const prepareProfile = `IF NOT EXISTS (${lockedProfile}) BEGIN
-  IF @nickname IS NULL SET @outcome = 'profile_required';
-  ELSE INSERT dbo.Profiles (player_id, nickname) VALUES (@player, @nickname);
-END;`;
-
-export async function listTeams(player: Player) {
-  return withDatabase(async pool => {
-    const result = await identity(pool.request(), player).query(`SELECT t.id, t.name, p.nickname,
-      CASE WHEN t.owner_id=@player THEN 1 ELSE 0 END AS owner
-      FROM dbo.Members m JOIN dbo.Teams t ON t.id=m.team_id
-      JOIN dbo.Profiles p ON p.player_id=m.player_id
-      WHERE m.player_id=@player ORDER BY t.name;
-      SELECT nickname FROM dbo.Profiles WHERE player_id=@player;`);
-    const sets = result.recordsets as sql.IRecordSet<{ nickname: string }>[];
-    return { teams: sets[0], teamLimit, nickname: sets[1][0]?.nickname ?? null };
-  });
-}
-
-export async function createTeam(player: Player, value: unknown, nickname: unknown, requestId: unknown) {
-  const name = text(value, 80), id = requestId === undefined ? randomUUID() : teamId(requestId);
-  return withDatabase(async pool => {
-    const result = await identity(pool.request(), player)
-      .input("team", sql.UniqueIdentifier, id).input("name", sql.NVarChar(80), name)
-      .input("nickname", sql.NVarChar(40), nickname === undefined ? null : text(nickname, 40))
-      .query(`SET XACT_ABORT ON; BEGIN TRANSACTION;
-        DECLARE @outcome varchar(24) = 'created';
-        DECLARE @savedName nvarchar(80);
-        ${prepareProfile}
-        IF @outcome = 'created' BEGIN
-          SELECT @savedName=t.name FROM dbo.Teams t JOIN dbo.Members m ON m.team_id=t.id
-          WHERE t.id=@team AND t.owner_id=@player AND m.player_id=@player;
-          IF @savedName IS NULL BEGIN
-            IF ${hasMembership} SET @outcome = 'team_limit_reached';
-            ELSE IF EXISTS (SELECT 1 FROM dbo.Teams WHERE id=@team) SET @outcome = 'team_creation_conflict';
-            ELSE BEGIN
-              INSERT dbo.Teams (id, name, owner_id) VALUES (@team, @name, @player);
-              INSERT dbo.Members (team_id, player_id) VALUES (@team, @player);
-              SET @savedName = @name;
-            END;
-          END;
-        END;
-        COMMIT TRANSACTION; SELECT @outcome AS outcome, @savedName AS name;`);
-    const creation = result.recordset[0];
-    if (creation.outcome !== "created") throw new TeamError(409, creation.outcome);
-    return { id, name: creation.name };
-  });
-}
-
-export async function createInvite(player: Player, id: string) {
-  id = teamId(id);
-  const token = randomBytes(32).toString("base64url");
-  const hash = createHash("sha256").update(token).digest();
-  return withDatabase(async pool => {
-    const result = await identity(pool.request(), player).input("team", sql.UniqueIdentifier, id).input("hash", sql.VarBinary(32), hash)
-      .query(`SET XACT_ABORT ON; BEGIN TRANSACTION;
-        DECLARE @owner binary(32), @inserted bit = 0;
-        SELECT @owner=owner_id FROM dbo.Teams WITH (UPDLOCK, HOLDLOCK) WHERE id=@team;
-        IF @owner=@player AND EXISTS (SELECT 1 FROM dbo.Members WHERE team_id=@team AND player_id=@player) BEGIN
-          INSERT dbo.Invites (token_hash, team_id, expires_at) VALUES (@hash, @team, DATEADD(day, 7, SYSUTCDATETIME()));
-          SET @inserted = 1;
-        END;
-        COMMIT TRANSACTION; SELECT @inserted AS inserted;`);
-    if (!result.recordset[0].inserted) throw new TeamError(403, "forbidden");
-    return { token };
-  });
-}
-
-function inviteHash(value: unknown): Buffer {
+function tokenKey(value: unknown): string {
   if (typeof value !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(value)) throw new TeamError(400, "invalid_invite");
-  return createHash("sha256").update(value).digest();
+  return inviteKey(createHash("sha256").update(value).digest("hex"));
 }
 
-export async function previewInvite(value: unknown) {
-  const hash = inviteHash(value);
-  return withDatabase(async pool => {
-    const result = await pool.request().input("hash", sql.VarBinary(32), hash).query(`
-      SELECT t.id, t.name, p.nickname AS inviter FROM dbo.Invites i
-      JOIN dbo.Teams t ON t.id=i.team_id
-      JOIN dbo.Profiles p ON p.player_id=t.owner_id
-      WHERE i.token_hash=@hash AND i.expires_at > SYSUTCDATETIME()
-        AND EXISTS (SELECT 1 FROM dbo.Members m WHERE m.team_id=t.id AND m.player_id=t.owner_id);`);
-    const invite = result.recordset[0];
-    if (!invite) throw new TeamError(404, "invalid_invite");
-    return { id: invite.id, name: invite.name, inviter: invite.inviter };
-  });
+async function changeMembership<T>(operation: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try { return await operation(); }
+    catch (error) {
+      if (!contention(error)) throw error;
+    }
+  }
+  throw new StorageUnavailableError("Concurrent updates to the team");
 }
 
-export async function acceptInvite(player: Player, value: unknown, confirmed: unknown, nickname: unknown) {
-  if (confirmed !== true) throw new TeamError(400, "invite_confirmation_required");
-  const hash = inviteHash(value);
-  return withDatabase(async pool => {
-    const result = await identity(pool.request(), player).input("hash", sql.VarBinary(32), hash)
-      .input("nickname", sql.NVarChar(40), nickname === undefined ? null : text(nickname, 40))
-      .query(`SET XACT_ABORT ON; BEGIN TRANSACTION;
-      DECLARE @team uniqueidentifier;
-      DECLARE @owner binary(32);
-      DECLARE @outcome varchar(18) = 'accepted';
-      SELECT @team=team_id FROM dbo.Invites WHERE token_hash=@hash AND expires_at > SYSUTCDATETIME();
-      IF @team IS NOT NULL BEGIN
-        ${prepareProfile}
-        SELECT @owner=owner_id FROM dbo.Teams WITH (UPDLOCK, HOLDLOCK) WHERE id=@team;
-        IF NOT EXISTS (SELECT 1 FROM dbo.Invites WHERE token_hash=@hash AND expires_at > SYSUTCDATETIME())
-          OR NOT EXISTS (SELECT 1 FROM dbo.Members WHERE team_id=@team AND player_id=@owner) SET @team=NULL;
-        ELSE IF @outcome = 'accepted' AND NOT EXISTS (SELECT 1 FROM dbo.Members WHERE team_id=@team AND player_id=@player) BEGIN
-          IF NOT ${hasMembership}
-            INSERT dbo.Members (team_id, player_id) VALUES (@team, @player);
-          ELSE SET @outcome = 'team_limit_reached';
-        END;
-      END;
-      IF @team IS NULL ROLLBACK TRANSACTION; ELSE COMMIT TRANSACTION;
-      SELECT @team AS id, @outcome AS outcome;`);
-    const invite = result.recordset[0];
-    if (!invite.id) throw new TeamError(404, "invalid_invite");
-    if (invite.outcome !== "accepted") throw new TeamError(409, invite.outcome);
-    return { id: invite.id };
-  });
-}
-
-export async function leaveTeam(player: Player, id: string) {
-  id = teamId(id);
-  return withDatabase(async pool => {
-    await identity(pool.request(), player).input("team", sql.UniqueIdentifier, id).query(`
-      SET XACT_ABORT ON; BEGIN TRANSACTION;
-      DECLARE @owner binary(32), @successor binary(32);
-      IF EXISTS (${lockedProfile}) BEGIN
-        SELECT @owner=owner_id FROM dbo.Teams WITH (UPDLOCK, HOLDLOCK) WHERE id=@team;
-        DELETE FROM dbo.Members WHERE team_id=@team AND player_id=@player;
-        IF @@ROWCOUNT = 1 AND @owner=@player BEGIN
-          DELETE FROM dbo.Invites WHERE team_id=@team;
-          SELECT TOP (1) @successor=player_id FROM dbo.Members WHERE team_id=@team ORDER BY joined_at, player_id;
-          IF @successor IS NOT NULL UPDATE dbo.Teams SET owner_id=@successor WHERE id=@team;
-        END;
-      END;
-      COMMIT TRANSACTION;`);
-    return { id };
-  });
-}
-
-type StandingRow = {
-  player_id: Buffer;
-  nickname: string;
+type Standing = {
+  nickname: Row["nickname"];
   played: boolean;
   attempts: number | null;
-  last_puzzle_id: string | null;
-  last_attempts: number | null;
-  weekly_points: number;
-  all_time_points: number;
+  lastResult: { puzzleId: string; attempts: number | null; points: number } | null;
+  weekly: number;
+  allTime: number;
+  isYou: boolean;
 };
 
-function rankMembers(rows: StandingRow[], viewer: Player, period: "weekly_points" | "all_time_points", reveal: boolean) {
-  const sorted = rows.slice().sort((first, second) => second[period] - first[period] || first.nickname.localeCompare(second.nickname));
-  let rank = 0;
-  return sorted.map((row, index) => {
-    if (!index || row[period] !== sorted[index - 1][period]) rank = index + 1;
-    return {
-      nickname: row.nickname,
-      played: Boolean(row.played),
-      attempts: reveal ? row.attempts : null,
-      points: row[period],
-      rank,
-      isYou: row.player_id.equals(viewer.id),
-      lastResult: row.last_puzzle_id && {
-        puzzleId: row.last_puzzle_id,
-        attempts: row.last_attempts,
-        points: row.last_attempts === null ? 0 : 7 - row.last_attempts,
-      },
-    };
-  });
+export function teamService(store: Store) {
+  function profileChange(player: string, existing: Row | undefined, nickname: string | undefined, team: string, membership: string): Change {
+    if (existing) return update(existing, { team, membership });
+    if (!nickname) throw new TeamError(409, "profile_required");
+    return ["create", { partitionKey: directory, rowKey: profileKey(player), nickname, team, membership }];
+  }
+
+  function member(team: string, player: string, nickname: string, membership: string): Row {
+    return { partitionKey: directory, rowKey: memberPrefix(team) + player, player, nickname, membership, joinedAt: new Date().toISOString() };
+  }
+
+  function roster(id: string) {
+    const prefix = memberPrefix(id);
+    return store.list(directory, prefix, prefix.slice(0, -1) + ".");
+  }
+
+  async function invitation(key: string) {
+    const invite = await store.get(directory, key);
+    if (!invite || Number(invite.expiresAt) <= Date.now()) throw new TeamError(404, "invalid_invite");
+    const id = String(invite.team);
+    const team = await store.get(directory, teamKey(id));
+    if (!team?.active || team.inviteEpoch !== invite.inviteEpoch) throw new TeamError(404, "invalid_invite");
+    return { id, team };
+  }
+
+  return {
+    async listTeams(player: Player) {
+      const key = player.id.toString("hex");
+      const profile = await store.get(directory, profileKey(key));
+      const id = profile?.team;
+      const team = id ? await store.get(directory, teamKey(String(id))) : undefined;
+      const nickname = profile?.nickname ?? null;
+      return { teams: team?.active ? [{ id, name: team.name, nickname, owner: team.owner === key }] : [], teamLimit: 1, nickname };
+    },
+
+    async createTeam(player: Player, value: unknown, nickname: unknown, requestId: unknown) {
+      const name = text(value, 80), id = requestId === undefined ? randomUUID() : teamId(requestId);
+      const submitted = nickname === undefined ? undefined : text(nickname, 40);
+      const key = player.id.toString("hex");
+      return changeMembership(async () => {
+        const [profile, team] = await Promise.all([store.get(directory, profileKey(key)), store.get(directory, teamKey(id))]);
+        if (profile?.team === id && team?.owner === key) return { id, name: team.name };
+        if (profile?.team) throw new TeamError(409, "team_limit_reached");
+        if (team) throw new TeamError(409, "team_creation_conflict");
+        const membership = randomUUID();
+        await store.commit([
+          profileChange(key, profile, submitted, id, membership),
+          ["create", { partitionKey: directory, rowKey: teamKey(id), name, owner: key, active: true, inviteEpoch: randomUUID() }],
+          ["create", member(id, key, String(profile?.nickname ?? submitted), membership)],
+        ]);
+        return { id, name };
+      });
+    },
+
+    async createInvite(player: Player, value: string) {
+      const id = teamId(value), key = player.id.toString("hex"), token = randomBytes(32).toString("base64url");
+      return changeMembership(async () => {
+        const team = await store.get(directory, teamKey(id));
+        if (!team?.active || team.owner !== key) throw new TeamError(403, "forbidden");
+        const row = { partitionKey: directory, rowKey: tokenKey(token), team: id,
+          inviteEpoch: team.inviteEpoch, expiresAt: Date.now() + 7 * 86400000 };
+        const existing = await store.get(directory, row.rowKey);
+        if (!existing) await store.commit([update(team, { active: true }), ["create", row]]);
+        return { token };
+      });
+    },
+
+    async previewInvite(value: unknown) {
+      const { id, team } = await invitation(tokenKey(value));
+      const owner = await store.get(directory, profileKey(String(team.owner)));
+      if (owner?.team !== id) throw new TeamError(404, "invalid_invite");
+      return { id, name: team.name, inviter: owner.nickname };
+    },
+
+    async acceptInvite(player: Player, value: unknown, confirmed: unknown, nickname: unknown) {
+      if (confirmed !== true) throw new TeamError(400, "invite_confirmation_required");
+      const invite = tokenKey(value), key = player.id.toString("hex");
+      const submitted = nickname === undefined ? undefined : text(nickname, 40);
+      return changeMembership(async () => {
+        const { id, team } = await invitation(invite);
+        const profile = await store.get(directory, profileKey(key));
+        if (profile?.team === id) return { id };
+        if (profile?.team) throw new TeamError(409, "team_limit_reached");
+        const membership = randomUUID();
+        await store.commit([
+          profileChange(key, profile, submitted, id, membership),
+          update(team, { active: true }),
+          ["create", member(id, key, String(profile?.nickname ?? submitted), membership)],
+        ]);
+        return { id };
+      });
+    },
+
+    async leaveTeam(player: Player, value: string) {
+      const id = teamId(value), key = player.id.toString("hex");
+      let membership: string | number | boolean | undefined;
+      return changeMembership(async () => {
+        const [team, profile, current] = await Promise.all([
+          store.get(directory, teamKey(id)), store.get(directory, profileKey(key)), store.get(directory, memberPrefix(id) + key),
+        ]);
+        if (!team || !profile || profile.team !== id || !current || current.membership !== profile.membership) return { id };
+        if (membership !== undefined && current.membership !== membership) return { id };
+        membership = current.membership;
+        const fields = { active: true, owner: String(team.owner), inviteEpoch: String(team.inviteEpoch) };
+        if (team.owner === key) {
+          let successor: Row | undefined;
+          for await (const candidate of roster(id)) {
+            if (candidate.player === key) continue;
+            if (!successor || String(candidate.joinedAt) < String(successor.joinedAt)) successor = candidate;
+          }
+          fields.active = Boolean(successor);
+          fields.owner = String(successor?.player ?? key);
+          fields.inviteEpoch = randomUUID();
+        }
+        // The team and profile ETags also guard the roster deletion in this batch.
+        await store.commit([update(team, fields), update(profile, { team: "", membership: "" }),
+          ["delete", current]]);
+        return { id };
+      });
+    },
+
+    async teamDetails(player: Player, value: string, now = new Date(), requestedPuzzleId?: string) {
+      const id = teamId(value), key = player.id.toString("hex");
+      const today = calendar.puzzleId(now);
+      const puzzleId = requestedPuzzleId ?? today;
+      const challenge = new Date(puzzleId + "T00:00:00Z");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(puzzleId) || !Number.isFinite(challenge.getTime()) || challenge.toISOString().slice(0, 10) !== puzzleId) {
+        throw new TeamError(400, "invalid_puzzle");
+      }
+      const daysAgo = calendar.index(today) - calendar.index(puzzleId);
+      if (daysAgo !== 0 && daysAgo !== 1) throw new TeamError(400, "invalid_puzzle");
+      challenge.setUTCDate(challenge.getUTCDate() - (challenge.getUTCDay() + 6) % 7);
+      const monday = challenge.toISOString().slice(0, 10);
+
+      const [profile, team] = await Promise.all([store.get(directory, profileKey(key)), store.get(directory, teamKey(id))]);
+      if (profile?.team !== id || !team?.active) throw new TeamError(403, "forbidden");
+      const reveal = Boolean(await store.get(resultPartition(key), puzzleId));
+      const members = [];
+      for await (const member of roster(id)) members.push(member);
+      const rows: Standing[] = [];
+      for (let offset = 0; offset < members.length; offset += 8) {
+        rows.push(...await Promise.all(members.slice(offset, offset + 8).map(async member => {
+          let played = false, attempts = null, lastResult = null, weekly = 0, allTime = 0;
+          for await (const result of store.list(resultPartition(String(member.player)), "0000-00-00", puzzleId + "~")) {
+            if (result.membership !== member.membership) continue;
+            const playedAttempts = Number(result.attempts) || null;
+            if (result.rowKey === puzzleId) {
+              played = true;
+              if (!reveal) continue;
+              attempts = playedAttempts;
+            }
+            const points = playedAttempts === null ? 0 : 7 - playedAttempts;
+            allTime += points;
+            if (result.rowKey >= monday) weekly += points;
+            lastResult = { puzzleId: result.rowKey, attempts: playedAttempts, points };
+          }
+          return { nickname: member.nickname, played, attempts, lastResult, weekly, allTime, isYou: member.player === key };
+        })));
+      }
+      if ((await store.get(directory, profileKey(key)))?.membership !== profile.membership) throw new TeamError(403, "forbidden");
+
+      function rank(period: "weekly" | "allTime") {
+        const sorted = rows.slice().sort((a, b) => b[period] - a[period] || String(a.nickname).localeCompare(String(b.nickname)));
+        let position = 0;
+        return sorted.map(({ weekly, allTime, ...row }, index) => {
+          const points = period === "weekly" ? weekly : allTime;
+          if (!index || points !== sorted[index - 1][period]) position = index + 1;
+          return { ...row, points, rank: position };
+        });
+      }
+      return { team: { id, name: team.name }, today, puzzleId, reveal, members: rank("weekly"), allTimeMembers: rank("allTime") };
+    },
+  };
 }
 
-export async function teamDetails(player: Player, id: string, now = new Date(), requestedPuzzleId?: string) {
-  id = teamId(id);
-  const today = calendar.puzzleId(now);
-  const puzzleId = requestedPuzzleId ?? today;
-  const challenge = new Date(puzzleId + "T00:00:00Z");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(puzzleId) || !Number.isFinite(challenge.getTime()) || challenge.toISOString().slice(0, 10) !== puzzleId) {
-    throw new TeamError(400, "invalid_puzzle");
-  }
-  const daysAgo = calendar.index(today) - calendar.index(puzzleId);
-  if (daysAgo !== 0 && daysAgo !== 1) throw new TeamError(400, "invalid_puzzle");
-  const monday = new Date(challenge);
-  monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
-  return withDatabase(async pool => {
-    const request = identity(pool.request(), player).input("team", sql.UniqueIdentifier, id)
-      .input("challenge", sql.Date, challenge).input("monday", sql.Date, monday);
-    const result = await request.query(`
-      SELECT t.id, t.name FROM dbo.Teams t JOIN dbo.Members m ON m.team_id=t.id
-      WHERE t.id=@team AND m.player_id=@player;
-      DECLARE @reveal bit = 0;
-      IF EXISTS (SELECT 1 FROM dbo.Results WHERE player_id=@player AND puzzle_id=@challenge) SET @reveal = 1;
-      SELECT @reveal AS reveal;
-      SELECT m.player_id, p.nickname, CAST(CASE WHEN current_result.puzzle_id IS NULL THEN 0 ELSE 1 END AS bit) AS played,
-        current_result.attempts, CONVERT(varchar(10), latest.puzzle_id, 23) AS last_puzzle_id, latest.attempts AS last_attempts,
-        COALESCE(totals.weekly_points, 0) AS weekly_points, COALESCE(totals.all_time_points, 0) AS all_time_points
-      FROM dbo.Members m JOIN dbo.Profiles p ON p.player_id=m.player_id
-      LEFT JOIN dbo.Results current_result ON current_result.player_id=m.player_id
-        AND current_result.puzzle_id=@challenge AND current_result.created_at > m.joined_at
-      OUTER APPLY (
-        SELECT TOP (1) r.puzzle_id, r.attempts FROM dbo.Results r
-        WHERE r.player_id=m.player_id AND r.created_at > m.joined_at AND r.puzzle_id <= @challenge
-          AND (@reveal=1 OR r.puzzle_id < @challenge)
-        ORDER BY r.puzzle_id DESC
-      ) latest
-      OUTER APPLY (
-        SELECT SUM(CASE WHEN r.puzzle_id >= @monday THEN 7 - r.attempts END) AS weekly_points,
-          SUM(7 - r.attempts) AS all_time_points
-        FROM dbo.Results r
-        WHERE r.player_id=m.player_id AND r.created_at > m.joined_at AND r.puzzle_id <= @challenge
-          AND (@reveal=1 OR r.puzzle_id < @challenge)
-      ) totals
-      WHERE m.team_id=@team AND EXISTS (SELECT 1 FROM dbo.Members viewer WHERE viewer.team_id=@team AND viewer.player_id=@player);`);
-    const sets = result.recordsets as sql.IRecordSet<unknown>[];
-    const team = sets[0][0];
-    if (!team) throw new TeamError(403, "forbidden");
-    const reveal = Boolean((sets[1][0] as { reveal: boolean } | undefined)?.reveal);
-    const rows = sets[2] as sql.IRecordSet<StandingRow>;
-    return {
-      team, today, puzzleId, reveal,
-      members: rankMembers(rows, player, "weekly_points", reveal),
-      allTimeMembers: rankMembers(rows, player, "all_time_points", reveal),
-    };
-  });
+export async function listTeams(player: Player) { return teamService(activeStore()).listTeams(player); }
+export async function createTeam(...args: Parameters<ReturnType<typeof teamService>["createTeam"]>) {
+  return teamService(activeStore()).createTeam(...args);
+}
+export async function createInvite(player: Player, id: string) { return teamService(activeStore()).createInvite(player, id); }
+export async function previewInvite(token: unknown) { return teamService(activeStore()).previewInvite(token); }
+export async function acceptInvite(...args: Parameters<ReturnType<typeof teamService>["acceptInvite"]>) {
+  return teamService(activeStore()).acceptInvite(...args);
+}
+export async function leaveTeam(player: Player, id: string) { return teamService(activeStore()).leaveTeam(player, id); }
+export async function teamDetails(...args: Parameters<ReturnType<typeof teamService>["teamDetails"]>) {
+  return teamService(activeStore()).teamDetails(...args);
 }

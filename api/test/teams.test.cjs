@@ -1,168 +1,97 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const database = require("../dist/database.js");
-const { acceptInvite, createTeam, leaveTeam, listTeams, previewInvite, teamDetails, TeamError } = require("../dist/teams.js");
+const { teamService } = require("../dist/teams");
+const { storeResult } = require("../dist/results");
+const { fixture } = require("./table-fixture.cjs");
 
-test("a player can create or join one team and retry an existing membership", async () => {
-  const player = { id: Buffer.alloc(32, 1) };
-  const team = "01234567-0123-0123-0123-0123456789ad";
-  const invitation = "a".repeat(43);
-  const atLimit = error => error instanceof TeamError && error.status === 409 && error.code === "team_limit_reached";
-  const results = [
-    { outcome: "created", name: "First team" },
-    { outcome: "team_limit_reached" },
-    { id: team, outcome: "team_limit_reached" },
-    { id: team, outcome: "accepted" },
-    { id: null, outcome: "accepted" },
-    { outcome: "profile_required" },
-    { id: team, outcome: "profile_required" },
-  ];
-  const statements = [];
-  const original = database.withDatabase;
-  database.withDatabase = async operation => operation({
-    request: () => {
-      const inputs = {};
-      return {
-        input(name, type, value) { inputs[name] = value; return this; },
-        async query(statement) {
-          if (statement.includes("ORDER BY t.name")) return { recordsets: [[{ id: team }], [{ nickname: "Ada" }]] };
-          statements.push(statement);
-          assert.deepEqual(inputs.player, player.id);
-          return { recordset: [results.shift()] };
-        },
-      };
-    },
-  });
-  try {
-    assert.deepEqual(await listTeams(player), { teams: [{ id: team }], teamLimit: 1, nickname: "Ada" });
-    assert.equal((await createTeam(player, "First team")).name, "First team");
-    await assert.rejects(createTeam(player, "Second team"), atLimit);
-    await assert.rejects(acceptInvite(player, invitation), { status: 400, code: "invite_confirmation_required" });
-    await assert.rejects(acceptInvite(player, invitation, true), atLimit);
-    assert.deepEqual(await acceptInvite(player, invitation, true), { id: team });
-    await assert.rejects(acceptInvite(player, invitation, true), { status: 404, code: "invalid_invite" });
-    await assert.rejects(createTeam(player, "New player"), { status: 409, code: "profile_required" });
-    await assert.rejects(acceptInvite(player, invitation, true), { status: 409, code: "profile_required" });
-    for (const statement of statements) {
-      const transaction = statement.indexOf("BEGIN TRANSACTION");
-      const playerLock = statement.indexOf("dbo.Profiles WITH (UPDLOCK, HOLDLOCK)");
-      const membershipCheck = statement.indexOf("EXISTS (SELECT 1 FROM dbo.Members WHERE player_id=@player)");
-      const insert = statement.indexOf("INSERT dbo.Members");
-      const commit = statement.indexOf("COMMIT TRANSACTION");
-      assert.ok(transaction >= 0 && transaction < playerLock && playerLock < membershipCheck && membershipCheck < insert && insert < commit);
-    }
-    const alreadyMember = statements[2].indexOf("NOT EXISTS (SELECT 1 FROM dbo.Members");
-    assert.ok(alreadyMember >= 0 && alreadyMember < statements[2].indexOf("IF NOT EXISTS (SELECT 1 FROM dbo.Members WHERE player_id=@player)"));
-    assert.equal(results.length, 0);
-  } finally { database.withDatabase = original; }
+const player = id => ({ id: Buffer.alloc(32, id) });
+const teamId = "01234567-0123-0123-0123-0123456789ab";
+
+test("simultaneous invites cannot create two memberships and acceptance can be retried", async t => {
+  const teams = teamService(await fixture(t));
+  const owner = player(1), other = player(2), guest = player(3);
+  const a = await teams.createTeam(owner, "Amici", "Anna", teamId);
+  assert.deepEqual(await teams.createTeam(owner, "Amici", undefined, teamId), a);
+  const b = await teams.createTeam(other, "Famiglia", "Bruno");
+  await assert.rejects(teams.createTeam(owner, "Altra"), { status: 409, code: "team_limit_reached" });
+  const aInvite = (await teams.createInvite(owner, a.id)).token;
+  const bInvite = (await teams.createInvite(other, b.id)).token;
+  assert.deepEqual(await teams.previewInvite(aInvite), { id: a.id, name: "Amici", inviter: "Anna" });
+  await assert.rejects(teams.acceptInvite(guest, aInvite, false), { status: 400, code: "invite_confirmation_required" });
+  await assert.rejects(teams.acceptInvite(guest, aInvite, true), { status: 409, code: "profile_required" });
+
+  // With an existing profile, the two batches need the profile ETag to keep just one membership.
+  const former = await teams.createTeam(guest, "Squadra precedente", "Carla");
+  await teams.leaveTeam(guest, former.id);
+  const joined = await Promise.allSettled([
+    teams.acceptInvite(guest, aInvite, true, "Carla"), teams.acceptInvite(guest, bInvite, true, "Carla"),
+  ]);
+  assert.equal(joined.filter(result => result.status === "fulfilled").length, 1);
+  assert.equal(joined.find(result => result.status === "rejected").reason.code, "team_limit_reached");
+  const winning = joined.find(result => result.status === "fulfilled").value.id;
+  assert.deepEqual((await teams.listTeams(guest)).teams.map(team => team.id), [winning]);
+  assert.deepEqual(await teams.acceptInvite(guest, winning === a.id ? aInvite : bInvite, true), { id: winning });
+  const now = new Date();
+  const totalMemberships = (await teams.teamDetails(owner, a.id, now)).members.length
+    + (await teams.teamDetails(other, b.id, now)).members.length;
+  assert.equal(totalMemberships, 3);
+
+  await teams.leaveTeam(guest, winning);
+  await teams.acceptInvite(guest, winning === a.id ? bInvite : aInvite, true);
+  assert.equal((await teams.listTeams(guest)).teams[0].nickname, "Carla");
 });
 
-test("leaving removes only the caller's membership and transfers an owner's team", async () => {
-  const player = { id: Buffer.alloc(32, 1) };
-  const team = "01234567-0123-0123-0123-0123456789ab";
-  const original = database.withDatabase;
-  const values = {};
-  database.withDatabase = async operation => operation({
-    request: () => ({
-      input(name, _type, value) { values[name] = value; return this; },
-      async query(statement) {
-        assert.match(statement, /DELETE FROM dbo\.Members WHERE team_id=@team AND player_id=@player/);
-        assert.match(statement, /IF @@ROWCOUNT = 1 AND @owner=@player BEGIN/);
-        assert.match(statement, /DELETE FROM dbo\.Invites WHERE team_id=@team/);
-        assert.match(statement, /SELECT TOP \(1\) @successor=player_id .* ORDER BY joined_at, player_id/);
-        assert.match(statement, /IF @successor IS NOT NULL UPDATE dbo\.Teams SET owner_id=@successor WHERE id=@team/);
-        assert.doesNotMatch(statement, /DELETE FROM dbo\.Results/);
-      },
-    }),
-  });
-  try {
-    assert.deepEqual(await leaveTeam(player, team), { id: team });
-    assert.deepEqual(values, { player: player.id, team });
-  } finally { database.withDatabase = original; }
+test("ownership passes to a remaining member and old invitations are revoked", async t => {
+  const teams = teamService(await fixture(t));
+  const owner = player(1), guest = player(2);
+  const { id } = await teams.createTeam(owner, "Amici", "Anna");
+  const { token } = await teams.createInvite(owner, id);
+  await teams.acceptInvite(guest, token, true, "Bruno");
+  await assert.rejects(teams.createInvite(guest, id), { status: 403, code: "forbidden" });
+  await assert.rejects(teams.teamDetails(player(3), id), { status: 403, code: "forbidden" });
+  await teams.leaveTeam(owner, id);
+  await teams.leaveTeam(owner, id);
+  assert.equal((await teams.listTeams(guest)).teams[0].owner, true);
+  await assert.rejects(teams.previewInvite(token), { status: 404, code: "invalid_invite" });
+  const next = await teams.createInvite(guest, id);
+  assert.equal((await teams.previewInvite(next.token)).inviter, "Bruno");
+  await teams.leaveTeam(guest, id);
+  await assert.rejects(teams.previewInvite(next.token), { status: 404, code: "invalid_invite" });
 });
 
-test("valid invitations can be previewed without inserting any membership", async () => {
-  const original = database.withDatabase;
-  const records = [[{ id: "team", name: "Amici", inviter: "Bruno" }], []];
-  database.withDatabase = async operation => operation({
-    request: () => ({
-      input() { return this; },
-      async query(statement) {
-        assert.match(statement, /i\.expires_at > SYSUTCDATETIME\(\)/);
-        assert.doesNotMatch(statement, /\b(?:INSERT|UPDATE|DELETE)\b/i);
-        return { recordset: records.shift() };
-      },
-    }),
-  });
-  try {
-    assert.deepEqual(await previewInvite("a".repeat(43)), { id: "team", name: "Amici", inviter: "Bruno" });
-    await assert.rejects(previewInvite("a".repeat(43)), { status: 404, code: "invalid_invite" });
-  } finally { database.withDatabase = original; }
+test("a fresh table starts with no team, invites or scores", async t => {
+  const teams = teamService(await fixture(t));
+  assert.deepEqual(await teams.listTeams(player(1)), { teams: [], teamLimit: 1, nickname: null });
+  await assert.rejects(teams.previewInvite("a".repeat(43)), { status: 404, code: "invalid_invite" });
+  const { id } = await teams.createTeam(player(1), "Amici", "Anna");
+  const standings = await teams.teamDetails(player(1), id);
+  assert.deepEqual(standings.members.map(row => [row.nickname, row.points, row.lastResult]), [["Anna", 0, null]]);
 });
 
-test("weekly and all-time standings rank independently and format visible results", async () => {
-  const player = { id: Buffer.alloc(32, 1) };
-  const team = "01234567-0123-0123-0123-0123456789ab";
-  const rows = [
-    { player_id: player.id, nickname: "Anna", played: true, attempts: 1, last_puzzle_id: "2026-07-06", last_attempts: 2, weekly_points: 5, all_time_points: 7 },
-    { player_id: Buffer.alloc(32, 2), nickname: "Bruno", played: true, attempts: null, last_puzzle_id: "2026-07-05", last_attempts: null, weekly_points: 5, all_time_points: 12 },
-    { player_id: Buffer.alloc(32, 3), nickname: "Carla", played: false, attempts: null, last_puzzle_id: null, last_attempts: null, weekly_points: 0, all_time_points: 0 },
-  ];
-  const original = database.withDatabase;
-  database.withDatabase = async operation => operation({
-    request: () => ({
-      input() { return this; },
-      async query(statement) {
-        assert.match(statement, /@reveal=1 OR r\.puzzle_id < @challenge/);
-        assert.match(statement, /r\.created_at > m\.joined_at/);
-        return { recordsets: [[{ id: team }], [{ reveal: false }], rows] };
-      },
-    }),
-  });
-  try {
-    const data = await teamDetails(player, team, new Date("2026-07-07T10:00:00Z"));
-    assert.deepEqual(data.members.map(member => [member.nickname, member.points, member.rank, member.played, member.attempts]), [
-      ["Anna", 5, 1, true, null], ["Bruno", 5, 1, true, null], ["Carla", 0, 3, false, null],
-    ]);
-    assert.deepEqual(data.members.map(member => member.lastResult), [
-      { puzzleId: "2026-07-06", attempts: 2, points: 5 },
-      { puzzleId: "2026-07-05", attempts: null, points: 0 },
-      null,
-    ]);
-    assert.deepEqual(data.allTimeMembers.map(member => [member.nickname, member.points, member.rank]), [
-      ["Bruno", 12, 1], ["Anna", 7, 2], ["Carla", 0, 3],
-    ]);
-  } finally { database.withDatabase = original; }
-});
+test("Rome dates, result visibility and independent standings work with newly saved results", async t => {
+  const storage = await fixture(t);
+  const teams = teamService(storage), now = new Date("2026-07-12T22:30:00Z");
+  const anna = player(1), bruno = player(2), carla = player(3);
+  const { id } = await teams.createTeam(anna, "Amici", "Anna");
+  const invite = await teams.createInvite(anna, id);
+  await teams.acceptInvite(bruno, invite.token, true, "Bruno");
+  await teams.acceptInvite(carla, invite.token, true, "Carla");
+  for (const [player, puzzleId, attempts] of [
+    [anna, "2026-07-02", 5], [anna, "2026-07-12", 2], [bruno, "2026-07-03", 1],
+    [bruno, "2026-07-11", null], [bruno, "2026-07-12", 2], [bruno, "2026-07-13", 1],
+  ]) {
+    assert.equal(await storeResult(storage, player, { puzzleId, attempts }, new Date(puzzleId + "T12:00:00Z")), "saved");
+  }
 
-test("the results popup can retrieve Sunday's challenge after midnight without using Monday's leaderboard", async () => {
-  const player = { id: Buffer.alloc(32, 1) };
-  const team = "01234567-0123-0123-0123-0123456789ab";
-  const now = new Date("2026-07-12T22:30:00Z");
-  const inputs = {};
-  const original = database.withDatabase;
-  database.withDatabase = async operation => operation({
-    request: () => ({
-      input(name, _type, value) { inputs[name] = value; return this; },
-      async query(statement) {
-        assert.match(statement, /r\.puzzle_id >= @monday/);
-        assert.match(statement, /puzzle_id=@challenge/);
-        return { recordsets: [
-          [{ id: team, name: "Amici" }],
-          [{ reveal: true }],
-          [{ player_id: player.id, nickname: "Ada", played: true, attempts: 2, last_puzzle_id: "2026-07-12", last_attempts: 2, weekly_points: 5, all_time_points: 12 }],
-        ] };
-      },
-    }),
-  });
-  try {
-    const data = await teamDetails(player, team, now, "2026-07-12");
-    assert.equal(data.today, "2026-07-13");
-    assert.equal(data.puzzleId, "2026-07-12");
-    assert.equal(inputs.challenge.toISOString(), "2026-07-12T00:00:00.000Z");
-    assert.equal(inputs.monday.toISOString(), "2026-07-06T00:00:00.000Z");
-    assert.deepEqual(data.members[0], { nickname: "Ada", played: true, attempts: 2, points: 5, rank: 1, isYou: true, lastResult: { puzzleId: "2026-07-12", attempts: 2, points: 5 } });
-    await assert.rejects(teamDetails(player, team, now, "2026-07-14"), { status: 400, code: "invalid_puzzle" });
-    await assert.rejects(teamDetails(player, team, now, "2026-06-31"), { status: 400, code: "invalid_puzzle" });
-  } finally { database.withDatabase = original; }
+  const visible = await teams.teamDetails(anna, id, now, "2026-07-12");
+  assert.equal(visible.today, "2026-07-13");
+  assert.deepEqual(visible.members.map(m => [m.nickname, m.points, m.rank]), [["Anna", 5, 1], ["Bruno", 5, 1], ["Carla", 0, 3]]);
+  assert.deepEqual(visible.allTimeMembers.map(m => [m.nickname, m.points, m.rank]), [["Bruno", 11, 1], ["Anna", 7, 2], ["Carla", 0, 3]]);
+  const hidden = await teams.teamDetails(carla, id, now, "2026-07-12");
+  assert.equal(hidden.reveal, false);
+  assert.equal(hidden.members[0].points, 0);
+  assert.deepEqual(hidden.members[1].lastResult, { puzzleId: "2026-07-11", attempts: null, points: 0 });
+  assert.equal(hidden.members[0].attempts, null);
+  await assert.rejects(teams.teamDetails(anna, id, now, "2026-07-10"), { code: "invalid_puzzle" });
+  await assert.rejects(teams.teamDetails(anna, id, now, "2026-06-31"), { code: "invalid_puzzle" });
 });
