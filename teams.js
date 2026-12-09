@@ -3,10 +3,10 @@
   var apiBase = window.TEAM_CONFIG?.API_BASE_URL?.replace(/\/$/, "");
   if (!apiBase) return;
 
-  var deviceStorageKey = "wordleTeamDevice.v2:" + apiBase;
+  var stats = window.PersonalStatistics;
+  var deviceStorageKey = stats.profileStorageKey(apiBase);
   var invitationKey = "wordleTeamInvite.v3";
-  var deviceKey = localStorage.getItem(deviceStorageKey);
-  if (!/^[A-Za-z0-9_-]{43}$/.test(deviceKey || "")) deviceKey = null;
+  var deviceKey = stats.teamProfile(localStorage, apiBase)?.deviceKey ?? null;
   function readInvitationLink() {
     var page = new URL(location.href);
     var fragment = new URLSearchParams(page.hash.slice(1));
@@ -89,8 +89,8 @@
   }
   function ensureDevice() {
     if (deviceKey) return;
-    var cached = localStorage.getItem(deviceStorageKey);
-    if (/^[A-Za-z0-9_-]{43}$/.test(cached || "")) {
+    var cached = stats.teamProfile(localStorage, apiBase)?.deviceKey;
+    if (cached) {
       deviceKey = cached;
       return;
     }
@@ -234,7 +234,8 @@
     return PendingResults.read(localStorage).find(item => item.account === deviceKey && item.puzzleId === puzzleId);
   }
   function completedResult(puzzleId) {
-    if (game.puzzleId !== puzzleId || !["WIN", "FAIL"].includes(game.gameStatus)) return null;
+    if (game.puzzleId !== puzzleId || !["WIN", "FAIL"].includes(game.gameStatus) ||
+        stats.blocksTeamBackfill(localStorage, puzzleId)) return null;
     return { puzzleId, attempts: game.gameStatus === "WIN" ? game.rowIndex : null };
   }
   function inviteActions(team) {
@@ -574,6 +575,11 @@
     sync().then(function () {
       if (activeStats?.isConnected) renderTeam();
     }).catch(function (error) { showResult(message(error)); });
+  });
+  window.addEventListener("storage", function (event) {
+    if (event.key === deviceStorageKey && event.oldValue && event.oldValue === deviceKey && event.newValue !== deviceKey) {
+      location.reload();
+    }
   });
   window.addEventListener("hashchange", function () {
     if (!readInvitationLink()) return;

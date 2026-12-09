@@ -874,6 +874,10 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
     <section class="stats-backup" aria-labelledby="stats-backup-title">
       <h2 id="stats-backup-title">Backup delle statistiche</h2>
       <p>Salva una copia delle statistiche personali e della serie per trasferirle su un altro dispositivo.</p>
+      <div class="stats-profile-option" hidden>
+        <label><input type="checkbox" id="include-team-profile"> Includi il profilo squadra</label>
+        <p>Conserva il file in un posto privato. Chi lo ha può usare il tuo profilo squadra.</p>
+      </div>
       <div class="stats-backup-actions">
         <button type="button" id="export-statistics">Esporta statistiche</button>
         <button type="button" id="import-statistics">Importa statistiche</button>
@@ -886,6 +890,8 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
     .stats-backup { padding: 16px 16px 0; font-size: 14px; line-height: 1.5; }
     .stats-backup h2 { margin: 0 0 8px; font-size: 16px; }
     .stats-backup p { margin: 0 0 8px; }
+    .stats-profile-option { margin: 8px 0 12px; }
+    .stats-profile-option p { font-size: 13px; margin: 4px 0 0; }
     .stats-backup-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; }
     .stats-backup button {
       background: var(--color-tone-5);
@@ -935,13 +941,17 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
               var stats = window.PersonalStatistics;
               var input = this.shadowRoot.getElementById("statistics-file");
               var feedback = this.shadowRoot.getElementById("statistics-feedback");
+              var apiBase = config.API_BASE_URL?.replace(/\/$/, "");
+              var includeProfile = this.shadowRoot.getElementById("include-team-profile");
+              this.shadowRoot.querySelector(".stats-profile-option").hidden = !stats.teamProfile(localStorage, apiBase);
               this.shadowRoot.getElementById("export-statistics").onclick = function() {
                   try {
-                      var backup = stats.exportFile(stats.read(localStorage, za()));
+                      var profile = includeProfile.checked ? stats.teamProfile(localStorage, apiBase) : null;
+                      var backup = stats.exportFile(stats.read(localStorage, za()), profile);
                       var url = URL.createObjectURL(new Blob([backup], { type: "application/json" }));
                       var link = document.createElement("a");
                       link.href = url;
-                      link.download = "par-le-statistiche.json";
+                      link.download = profile ? "par-le-statistiche-e-profilo.json" : "par-le-statistiche.json";
                       document.body.appendChild(link);
                       link.click();
                       link.remove();
@@ -965,10 +975,26 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                       feedback.textContent = "Il file non è un backup valido delle statistiche di Par-le in squadra.";
                       return;
                   }
-                  if (!a.isConnected || !window.confirm("Importare il backup e sostituire le statistiche personali di questo browser?")) return;
+                  if (imported.teamProfile && imported.teamProfile.apiBase !== apiBase) {
+                      feedback.textContent = "Questo profilo squadra appartiene a un altro ambiente di gioco.";
+                      return;
+                  }
+                  var confirmation = imported.teamProfile
+                      ? "Importare le statistiche e usare il profilo squadra del backup su questo browser?"
+                      : "Importare il backup e sostituire le statistiche personali di questo browser?";
+                  var current = stats.teamProfile(localStorage, apiBase);
+                  if (imported.teamProfile && current && current.deviceKey !== imported.teamProfile.deviceKey) {
+                      confirmation += " Il profilo squadra attivo su questo browser verrà sostituito.";
+                  }
+                  if (!a.isConnected || !window.confirm(confirmation)) return;
                   try {
-                      stats.save(localStorage, imported);
-                      feedback.textContent = "Statistiche importate.";
+                      var game = za();
+                      var completed = ["WIN", "FAIL"].includes(game.gameStatus) ? game.puzzleId : null;
+                      if (stats.restore(localStorage, imported, apiBase, completed)) {
+                          location.reload();
+                          return;
+                      }
+                      feedback.textContent = imported.teamProfile ? "Statistiche e profilo squadra importati." : "Statistiche importate.";
                   } catch {
                       feedback.textContent = "Impossibile salvare le statistiche in questo browser.";
                   }

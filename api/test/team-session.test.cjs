@@ -6,6 +6,7 @@ const { setImmediate } = require("node:timers/promises");
 const { runInNewContext } = require("node:vm");
 const { webcrypto } = require("node:crypto");
 const PendingResults = require("../../pending.js");
+const PersonalStatistics = require("../../statistics.js");
 
 const source = readFileSync(join(__dirname, "..", "..", "teams.js"), "utf8");
 const invite = "a".repeat(43);
@@ -36,6 +37,7 @@ async function start({ href = "https://game.example/", saved = new Map(), sessio
   stats.showTeamResults = (_panel, name) => { stats.teamName = name; };
   const window = {
     TEAM_CONFIG: { API_BASE_URL: "https://api.example" },
+    PersonalStatistics,
     addEventListener(name, listener) { events.set(name, listener); },
     confirm: () => true,
   };
@@ -181,4 +183,16 @@ test("reopening an existing team publishes a completed puzzle the old UI left un
   const resultRequests = result.requests.filter(request => request.path === "/results");
   assert.equal(resultRequests.length, 1);
   assert.deepEqual(resultRequests[0].body, completed);
+});
+
+
+test("switching profiles does not publish an already completed local board as the restored player", async () => {
+  const completed = { puzzleId: "2026-12-09", attempts: 2 };
+  const saved = new Map([
+    [deviceStorageKey, "b".repeat(43)],
+    ["statistics.v2", JSON.stringify({ excludedTeamBackfillPuzzleId: completed.puzzleId })],
+  ]);
+  const result = await start({ saved, completed });
+  assert.ok(result.requests.some(request => request.path === "/teams/team"));
+  assert.equal(result.requests.some(request => request.path === "/results"), false);
 });

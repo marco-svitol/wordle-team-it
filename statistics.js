@@ -60,8 +60,24 @@
     save(storage, summarize(stats.guesses, streak, Math.max(streak, stats.maxStreak), puzzleId));
   }
 
-  function exportFile(stats) {
-    return JSON.stringify({ format: backupFormat, version: 1, stats }, null, 2);
+  function profileStorageKey(apiBase) {
+    return "wordleTeamDevice.v2:" + apiBase;
+  }
+
+  function validDeviceKey(value) {
+    return typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
+  }
+
+  function teamProfile(storage, apiBase) {
+    if (!apiBase) return null;
+    const deviceKey = storage.getItem(profileStorageKey(apiBase));
+    return validDeviceKey(deviceKey) ? { apiBase, deviceKey } : null;
+  }
+
+  function exportFile(stats, profile) {
+    const backup = { format: backupFormat, version: 1, stats };
+    if (profile) backup.teamProfile = profile;
+    return JSON.stringify(backup, null, 2);
   }
 
   function parseBackup(text, now = Date.now()) {
@@ -83,8 +99,42 @@
         (last !== null && (!validPuzzleId(last) || last > calendar.puzzleId(now) || !result.gamesPlayed))) {
       throw new Error("Invalid statistics");
     }
-    return result;
+    const profile = backup.teamProfile;
+    if (profile !== undefined && (!validDeviceKey(profile?.deviceKey) ||
+        typeof profile.apiBase !== "string" || !profile.apiBase || profile.apiBase.length > 512)) {
+      throw new Error("Invalid team profile");
+    }
+    return { stats: result, teamProfile: profile ? { apiBase: profile.apiBase, deviceKey: profile.deviceKey } : null };
   }
 
-  return { read, save, record, exportFile, parseBackup };
+  function excludedPuzzle(rawStats) {
+    try { return JSON.parse(rawStats)?.excludedTeamBackfillPuzzleId; }
+    catch { return undefined; }
+  }
+
+  function blocksTeamBackfill(storage, puzzleId) {
+    return Boolean(puzzleId) && excludedPuzzle(storage.getItem(storageKey)) === puzzleId;
+  }
+
+  function restore(storage, backup, apiBase, completedPuzzleId) {
+    const profile = backup.teamProfile;
+    if (profile && profile.apiBase !== apiBase) throw new Error("Team profile belongs to a different deployment");
+    const previousStats = storage.getItem(storageKey);
+    const changed = Boolean(profile && profile.deviceKey !== teamProfile(storage, apiBase)?.deviceKey);
+    // A completed board on this device must not be sent as someone else's result.
+    const excluded = changed && validPuzzleId(completedPuzzleId) ? completedPuzzleId : excludedPuzzle(previousStats);
+    save(storage, { ...backup.stats, excludedTeamBackfillPuzzleId: excluded });
+    if (changed) {
+      try {
+        storage.setItem(profileStorageKey(apiBase), profile.deviceKey);
+      } catch (error) {
+        if (previousStats === null) storage.removeItem(storageKey);
+        else storage.setItem(storageKey, previousStats);
+        throw error;
+      }
+    }
+    return changed;
+  }
+
+  return { read, record, exportFile, parseBackup, restore, profileStorageKey, teamProfile, blocksTeamBackfill };
 });

@@ -43,6 +43,10 @@ tentativi e la serie. Sul nuovo dispositivo, apri la stessa sezione e
 seleziona **Importa statistiche**. L'importazione sostituisce le statistiche
 personali del browser dopo la conferma.
 
+Se vuoi ritrovare anche il nickname, la squadra e i punti già pubblicati,
+seleziona **Includi il profilo squadra** prima dell'esportazione. Conserva
+quel file in un posto privato. Chi lo ha può usare il tuo profilo squadra.
+
 ## English
 
 Par-le in squadra is a beta fork of Pietro Peterlongo’s Italian adaptation
