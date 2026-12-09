@@ -1449,21 +1449,45 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
           }]), t
       }(c(HTMLElement));
 
-  function us(e, a, s) {
-      try {
-          if (o = navigator.userAgent || navigator.vendor || window.opera, (/(android|bb\d+|meego).+mobile|avantgo|bada\/|blackberry|blazer|compal|elaine|fennec|hiptop|iemobile|ip(hone|od)|iris|kindle|lge |maemo|midp|mmp|mobile.+firefox|netfront|opera m(ob|in)i|palm( os)?|phone|p(ixi|re)\/|plucker|pocket|psp|series(4|6)0|symbian|treo|up\.(browser|link)|vodafone|wap|windows ce|xda|xiino/i.test(o) || /1207|6310|6590|3gso|4thp|50[1-6]i|770s|802s|a wa|abac|ac(er|oo|s\-)|ai(ko|rn)|al(av|ca|co)|amoi|an(ex|ny|yw)|aptu|ar(ch|go)|as(te|us)|attw|au(di|\-m|r |s )|avan|be(ck|ll|nq)|bi(lb|rd)|bl(ac|az)|br(e|v)w|bumb|bw\-(n|u)|c55\/|capi|ccwa|cdm\-|cell|chtm|cldc|cmd\-|co(mp|nd)|craw|da(it|ll|ng)|dbte|dc\-s|devi|dica|dmob|do(c|p)o|ds(12|\-d)|el(49|ai)|em(l2|ul)|er(ic|k0)|esl8|ez([4-7]0|os|wa|ze)|fetc|fly(\-|_)|g1 u|g560|gene|gf\-5|g\-mo|go(\.w|od)|gr(ad|un)|haie|hcit|hd\-(m|p|t)|hei\-|hi(pt|ta)|hp( i|ip)|hs\-c|ht(c(\-| |_|a|g|p|s|t)|tp)|hu(aw|tc)|i\-(20|go|ma)|i230|iac( |\-|\/)|ibro|idea|ig01|ikom|im1k|inno|ipaq|iris|ja(t|v)a|jbro|jemu|jigs|kddi|keji|kgt( |\/)|klon|kpt |kwc\-|kyo(c|k)|le(no|xi)|lg( g|\/(k|l|u)|50|54|\-[a-w])|libw|lynx|m1\-w|m3ga|m50\/|ma(te|ui|xo)|mc(01|21|ca)|m\-cr|me(rc|ri)|mi(o8|oa|ts)|mmef|mo(01|02|bi|de|do|t(\-| |o|v)|zz)|mt(50|p1|v )|mwbp|mywa|n10[0-2]|n20[2-3]|n30(0|2)|n50(0|2|5)|n7(0(0|1)|10)|ne((c|m)\-|on|tf|wf|wg|wt)|nok(6|i)|nzph|o2im|op(ti|wv)|oran|owg1|p800|pan(a|d|t)|pdxg|pg(13|\-([1-8]|c))|phil|pire|pl(ay|uc)|pn\-2|po(ck|rt|se)|prox|psio|pt\-g|qa\-a|qc(07|12|21|32|60|\-[2-7]|i\-)|qtek|r380|r600|raks|rim9|ro(ve|zo)|s55\/|sa(ge|ma|mm|ms|ny|va)|sc(01|h\-|oo|p\-)|sdk\/|se(c(\-|0|1)|47|mc|nd|ri)|sgh\-|shar|sie(\-|m)|sk\-0|sl(45|id)|sm(al|ar|b3|it|t5)|so(ft|ny)|sp(01|h\-|v\-|v )|sy(01|mb)|t2(18|50)|t6(00|10|18)|ta(gt|lk)|tcl\-|tdg\-|tel(i|m)|tim\-|t\-mo|to(pl|sh)|ts(70|m\-|m3|m5)|tx\-9|up(\.b|g1|si)|utst|v400|v750|veri|vi(rg|te)|vk(40|5[0-3]|\-v)|vm40|voda|vulc|vx(52|53|60|61|70|80|81|83|85|98)|w3c(\-| )|webc|whit|wi(g |nc|nw)|wmlb|wonu|x700|yas\-|your|zeto|zte\-/i.test(o.substr(0, 4))) && void 0 !== navigator.share && navigator.canShare && navigator.canShare(e)) navigator.share(e);
-          else {
-              var t = document.createElement("textarea");
-              t.textContent = e.text, document.body.appendChild(t), t.select(), document.execCommand("copy"), document.body.removeChild(t), a()
-          }
-      } catch (e) {
-          s()
-      }
-      var o
+  function formatResult(game) {
+      var darkTheme = JSON.parse(localStorage.getItem(j));
+      var highContrast = JSON.parse(localStorage.getItem(S));
+      var colors = {
+          [Ia]: highContrast ? "🟧" : "🟩",
+          [Ta]: highContrast ? "🟦" : "🟨",
+          [Ca]: darkTheme ? "⬛" : "⬜"
+      };
+      var attempts = game.gameStatus === Za ? game.rowIndex : "X";
+      var header = "Par-le in squadra n°" + game.dayOffset + " " + attempts + "/6" + (game.hardMode ? "*" : "");
+      var grid = game.evaluations.filter(Boolean).map(row => row.map(tile => colors[tile] || "").join("")).join("\n");
+      return header + "\n\n" + grid.trimEnd();
   }
+
+  async function copyResultText(text) {
+      if (typeof navigator.clipboard?.writeText === "function") {
+          try {
+              await navigator.clipboard.writeText(text);
+              return true;
+          } catch { /* Older browsers can still use the selection-based copy. */ }
+      }
+      var field = document.createElement("textarea");
+      field.value = text;
+      field.readOnly = true;
+      field.style.cssText = "position:fixed;top:0;left:-9999px";
+      document.body.appendChild(field);
+      try {
+          field.select();
+          return typeof document.execCommand === "function" && document.execCommand("copy");
+      } catch {
+          return false;
+      } finally {
+          field.remove();
+      }
+  }
+
   customElements.define("game-keyboard", ds);
   var cs = document.createElement("template");
-  cs.innerHTML = '\n  <style>\n    .container {\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      justify-content: center;\n      padding: 16px 0; \n    }\n    h1 {\n      font-weight: 700;\n      font-size: 16px;\n      letter-spacing: 0.5px;\n      text-transform: uppercase;\n      text-align: center;\n      margin-bottom: 10px;\n    }\n  \n    #statistics {\n      display: flex;\n      margin-bottom: \n    }\n\n    .statistic-container {\n      flex: 1;\n    }\n\n    .statistic-container .statistic {\n      font-size: 36px;\n      font-weight: 400;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      text-align: center;\n      letter-spacing: 0.05em;\n      font-variant-numeric: proportional-nums;\n    }\n\n    .statistic.timer {\n      font-variant-numeric: initial;\n    }\n\n    .statistic-container .label {\n      font-size: 12px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      text-align: center;\n    }\n\n    #guess-distribution {\n      width: 80%;\n    }\n\n    .graph-container {\n      width: 100%;\n      height: 20px;\n      display: flex;\n      align-items: center;\n      padding-bottom: 4px;\n      font-size: 14px;\n      line-height: 20px;\n    }\n\n    .graph-container .graph {\n      width: 100%;\n      height: 100%;\n      padding-left: 4px;\n    }\n\n    .graph-container .graph .graph-bar {\n      height: 100%;\n      /* Assume no wins */\n      width: 0%;\n      position: relative;\n      background-color: var(--color-absent);\n      display: flex;\n      justify-content: center;\n    }\n\n    .graph-container .graph .graph-bar.highlight {\n      background-color: var(--color-correct);\n    }\n\n    .graph-container .graph .graph-bar.align-right {\n      justify-content: flex-end;\n      padding-right: 8px;\n    }\n\n    .graph-container .graph .num-guesses {\n      font-weight: bold;\n      color: var(--tile-text-color);\n    }\n\n    #statistics,\n    #guess-distribution {\n      padding-bottom: 10px;\n    }\n\n    .footer {\n      display: flex;\n      width: 100%;\n    }\n\n    .countdown {\n      border-right: 1px solid var(--color-tone-1);\n      padding-right: 12px;\n      width: 50%;\n    }\n\n    .share {\n      display: flex;\n      justify-content: center;\n      align-items: center;\n      padding-left: 12px;\n      width: 50%;\n    }\n\n    button#share-button {\n      background-color: var(--key-bg-correct);\n      color: var(--key-evaluated-text-color);\n      font-family: inherit;\n      font-weight: bold;\n      border-radius: 4px;\n      cursor: pointer;\n      border: none;\n      user-select: none;\n      display: flex;\n      justify-content: center;\n      align-items: center;\n      text-transform: uppercase;\n      -webkit-tap-highlight-color: rgba(0,0,0,0.3);\n      width: 80%;\n      font-size: 20px;\n      height: 52px;\n      -webkit-filter: brightness(100%);\n    }\n    button#share-button:hover {\n      opacity: 0.9;\n    }\n    button#share-button game-icon {\n      width: 24px;\n      height: 24px;\n      padding-left: 8px;\n    }\n  </style>\n\n  <div class="container">\n    <h1 id="stats-title">Statistiche</h1>\n    <p id="team-membership" role="status">Non fai parte di una squadra.</p>\n    <div id="statistics"></div>\n    <h1>Distribuzione dei tentativi</h1>\n    <div id="guess-distribution"></div>\n    <div class="footer">\n      <div class="countdown">\n        <h1>Prossima parola</h1>\n        <div id="timer">\n          <div class="statistic-container">\n            <div class="statistic timer">\n              <countdown-timer></countdown-timer>\n            </div>\n          </div>\n        </div>\n      </div>\n      <div class="share">\n        <button id="share-button">\n          Condividi \n        </button>\n      </div>\n    </div>\n  </div>\n';
+  cs.innerHTML = '\n  <style>\n    .container {\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      justify-content: center;\n      padding: 16px 0; \n    }\n    h1 {\n      font-weight: 700;\n      font-size: 16px;\n      letter-spacing: 0.5px;\n      text-transform: uppercase;\n      text-align: center;\n      margin-bottom: 10px;\n    }\n  \n    #statistics {\n      display: flex;\n      margin-bottom: \n    }\n\n    .statistic-container {\n      flex: 1;\n    }\n\n    .statistic-container .statistic {\n      font-size: 36px;\n      font-weight: 400;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      text-align: center;\n      letter-spacing: 0.05em;\n      font-variant-numeric: proportional-nums;\n    }\n\n    .statistic.timer {\n      font-variant-numeric: initial;\n    }\n\n    .statistic-container .label {\n      font-size: 12px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      text-align: center;\n    }\n\n    #guess-distribution {\n      width: 80%;\n    }\n\n    .graph-container {\n      width: 100%;\n      height: 20px;\n      display: flex;\n      align-items: center;\n      padding-bottom: 4px;\n      font-size: 14px;\n      line-height: 20px;\n    }\n\n    .graph-container .graph {\n      width: 100%;\n      height: 100%;\n      padding-left: 4px;\n    }\n\n    .graph-container .graph .graph-bar {\n      height: 100%;\n      /* Assume no wins */\n      width: 0%;\n      position: relative;\n      background-color: var(--color-absent);\n      display: flex;\n      justify-content: center;\n    }\n\n    .graph-container .graph .graph-bar.highlight {\n      background-color: var(--color-correct);\n    }\n\n    .graph-container .graph .graph-bar.align-right {\n      justify-content: flex-end;\n      padding-right: 8px;\n    }\n\n    .graph-container .graph .num-guesses {\n      font-weight: bold;\n      color: var(--tile-text-color);\n    }\n\n    #statistics,\n    #guess-distribution {\n      padding-bottom: 10px;\n    }\n\n    .footer {\n      display: flex;\n      width: 100%;\n    }\n\n    .countdown {\n      border-right: 1px solid var(--color-tone-1);\n      padding-right: 12px;\n      width: 50%;\n    }\n\n    .share {\n      display: flex;\n      flex-wrap: wrap;\n      justify-content: center;\n      align-items: center;\n      gap: 4px 8px;\n      padding-left: 12px;\n      width: 50%;\n      min-width: 0;\n    }\n\n    .share button {\n      background-color: var(--key-bg-correct);\n      color: var(--key-evaluated-text-color);\n      font: inherit;\n      font-weight: bold;\n      border-radius: 4px;\n      cursor: pointer;\n      border: none;\n      min-height: 44px;\n      padding: 6px 10px;\n    }\n\n    #share-button:not([hidden]) + #copy-result {\n      background: transparent;\n      color: inherit;\n      text-decoration: underline;\n    }\n\n    .share-feedback, .manual-result {\n      width: 100%;\n      box-sizing: border-box;\n    }\n\n    .share-feedback { font-size: 13px; margin: 8px 0 0; }\n    .share-feedback:empty { margin: 0; }\n    .manual-result { margin-top: 8px; padding: 8px; font: inherit; resize: vertical; }\n  </style>\n\n  <div class="container">\n    <h1 id="stats-title">Statistiche</h1>\n    <p id="team-membership" role="status">Non fai parte di una squadra.</p>\n    <div id="statistics"></div>\n    <h1>Distribuzione dei tentativi</h1>\n    <div id="guess-distribution"></div>\n    <div class="footer">\n      <div class="countdown">\n        <h1>Prossima parola</h1>\n        <div id="timer">\n          <div class="statistic-container">\n            <div class="statistic timer">\n              <countdown-timer></countdown-timer>\n            </div>\n          </div>\n        </div>\n      </div>\n      <div class="share">\n        <button id="share-button" type="button" hidden>Condividi</button>\n        <button id="copy-result" type="button">Copia risultato</button>\n      </div>\n    </div>\n    <p class="share-feedback" role="status"></p>\n    <textarea class="manual-result" aria-label="Risultato da copiare" rows="4" readonly hidden></textarea>\n  </div>\n';
   cs.content.querySelector("style").textContent += `
     .next-puzzle {
       margin: 0 0 12px;
@@ -1486,7 +1510,8 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
     :host([team-summary]) .countdown, :host([team-summary]) .share { width: auto; padding: 0; border: 0; }
     :host([team-summary]) .countdown h1 { font-size: 12px; text-align: left; }
     :host([team-summary]) .statistic.timer { font-size: 18px; }
-    :host([team-summary]) button#share-button { width: auto; height: auto; padding: 6px; color: inherit; background: transparent; font-size: 13px; font-weight: 400; text-transform: none; text-decoration: underline; }
+    :host([team-summary]) .share { justify-content: flex-end; }
+    :host([team-summary]) .share button { padding: 6px; color: inherit; background: transparent; font-size: 13px; font-weight: 400; text-decoration: underline; }
   `;
   cs.content.querySelector("#stats-title").insertAdjacentHTML("afterend",
       '<button class="next-puzzle" type="button" hidden>Gioca la parola di oggi</button>');
@@ -1538,57 +1563,43 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                           o = e.stats[s],
                           r = ps.content.cloneNode(!0);
                       r.querySelector(".label").textContent = t, r.querySelector(".statistic").textContent = o, a.appendChild(r)
-                  })), this.shadowRoot.querySelector("button#share-button").addEventListener("click", (function(a) {
-                      a.preventDefault(), a.stopPropagation();
-                      us(function(e) {
-                          var a = e.evaluations,
-                              s = e.dayOffset,
-                              t = e.rowIndex,
-                              o = e.isHardMode,
-                              r = e.isWin,
-                              n = JSON.parse(window.localStorage.getItem(j)),
-                              i = JSON.parse(window.localStorage.getItem(S)),
-                              l = "Par-le in squadra n°".concat(s);
-                          l += " ".concat(r ? t : "X", "/").concat(6), o && (l += "*");
-                          var d = "";
-                          return a.forEach((function(e) {
-                              e && (e.forEach((function(e) {
-                                  if (e) {
-                                      var a = "";
-                                      switch (e) {
-                                          case Ia:
-                                              a = function(e) {
-                                                  return e ? "🟧" : "🟩"
-                                              }(i);
-                                              break;
-                                          case Ta:
-                                              a = function(e) {
-                                                  return e ? "🟦" : "🟨"
-                                              }(i);
-                                              break;
-                                          case Ca:
-                                              a = function(e) {
-                                                  return e ? "⬛" : "⬜"
-                                              }(n)
-                                      }
-                                      d += a
-                                  }
-                              })), d += "\n")
-                          })), {
-                              text: "".concat(l, "\n\n").concat(d.trimEnd())
+                  }));
+                  if (!this.hasAttribute("completed")) return;
+
+                  var share = this.shadowRoot.getElementById("share-button");
+                  var copy = this.shadowRoot.getElementById("copy-result");
+                  var feedback = this.shadowRoot.querySelector(".share-feedback");
+                  var manual = this.shadowRoot.querySelector(".manual-result");
+                  var text = formatResult(this.gameApp);
+                  var data = { text };
+
+                  if (typeof navigator.share === "function" &&
+                      (typeof navigator.canShare !== "function" || navigator.canShare(data))) {
+                      share.hidden = false;
+                      share.onclick = async function() {
+                          feedback.textContent = "";
+                          try {
+                              await navigator.share(data);
+                          } catch (error) {
+                              if (error.name !== "AbortError") {
+                                  feedback.textContent = "Condivisione non riuscita. Usa «Copia risultato».";
+                              }
                           }
-                      }({
-                          evaluations: e.gameApp.evaluations,
-                          dayOffset: e.gameApp.dayOffset,
-                          rowIndex: e.gameApp.rowIndex,
-                          isHardMode: e.gameApp.hardMode,
-                          isWin: e.gameApp.gameStatus === Za
-                      }), (function() {
-                          e.gameApp.addToast("Risultati copiati", 2e3, !0)
-                      }), (function() {
-                          e.gameApp.addToast("Errore nella condivisione", 2e3, !0)
-                      }))
-                  }))
+                      };
+                  }
+                  copy.onclick = async function() {
+                      if (await copyResultText(text)) {
+                          manual.hidden = true;
+                          copy.focus({ preventScroll: true });
+                          feedback.textContent = "Risultato copiato.";
+                          return;
+                      }
+                      manual.value = text;
+                      manual.hidden = false;
+                      manual.focus();
+                      manual.select();
+                      feedback.textContent = "Copia il testo selezionato qui sotto.";
+                  };
               }
           }, {
               key: "showTeamResults",
