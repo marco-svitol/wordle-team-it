@@ -35,3 +35,5 @@
 .team-panel .member-manager li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
 .team-panel .member-manager li span { overflow-wrap: anywhere; }
 .team-panel .remove-member { min-height: 44px; }
+
+.team-panel .last-result-note { display: block; font-size: .8em; margin-top: 2px; }
