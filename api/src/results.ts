@@ -1,4 +1,4 @@
-import { activeStore, directory, profileKey, resultPartition, statusOf, timestamp, type Store } from "./table-store";
+import { activeStore, directory, profileKey, resultPartition, statusOf, type Store } from "./table-store";
 import type { Player } from "./auth";
 
 const calendar: { puzzleId(date: Date | number): string; index(id: string): number } = require("./calendar.js");
@@ -27,7 +27,7 @@ export async function storeResult(store: Store, player: Player, result: Result, 
   try {
     await store.create({
       partitionKey: partition, rowKey: result.puzzleId, attempts,
-      createdAt: timestamp(now), membership: String(profile.membership ?? ""),
+      membership: String(profile.membership ?? ""),
     });
     return "saved";
   } catch (error) {
@@ -39,5 +39,5 @@ export async function storeResult(store: Store, player: Player, result: Result, 
 }
 
 export async function saveResult(player: Player, result: Result, now?: Date) {
-  return storeResult(await activeStore(), player, result, now);
+  return storeResult(activeStore(), player, result, now);
 }

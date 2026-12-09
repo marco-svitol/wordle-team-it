@@ -3,7 +3,7 @@
   "Values": {
     "AzureWebJobsStorage": "UseDevelopmentStorage=true",
     "FUNCTIONS_WORKER_RUNTIME": "node",
-    "WORDLE_TABLE_NAME": "WordleTeams",
+    "WORDLE_TABLE_NAME": "WordleTeamsV1",
     "WORDLE_TABLE_CONNECTION_STRING": "UseDevelopmentStorage=true"
   },
   "Host": { "CORS": "*" }

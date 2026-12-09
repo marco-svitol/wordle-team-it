@@ -8,6 +8,7 @@ const { webcrypto } = require("node:crypto");
 
 const source = readFileSync(join(__dirname, "..", "..", "teams.js"), "utf8");
 const invite = "a".repeat(43);
+const deviceStorageKey = "wordleTeamDevice.v2:https://api.example";
 
 function element() {
   const elements = new Map();
@@ -23,8 +24,8 @@ function element() {
   };
 }
 
-async function start({ href = "https://game.example/", saved = new Map() } = {}) {
-  const session = new Map(), requests = [], dialog = element(), button = element();
+async function start({ href = "https://game.example/", saved = new Map(), session = new Map() } = {}) {
+  const requests = [], dialog = element(), button = element();
   const storage = map => ({
     getItem: key => map.get(key) ?? null,
     setItem: (key, value) => map.set(key, value),
@@ -42,7 +43,7 @@ async function start({ href = "https://game.example/", saved = new Map() } = {})
     showStatsModal() { events.get("game-results-opened")({ detail: { stats } }); },
   };
   let created = false;
-  let team = saved.size > 0 ? { id: "team", nickname: "Bruno", name: "Amici" } : null;
+  let team = saved.has(deviceStorageKey) ? { id: "team", nickname: "Bruno", name: "Amici" } : null;
   let visibleUrl = href;
   dialog.showModal = () => { dialog.open = true; };
   dialog.close = () => { dialog.open = false; };
@@ -109,7 +110,7 @@ test("an invite can be previewed anonymously and joins only after explicit submi
 });
 
 test("the current team opens directly, and a different invite waits until the player leaves", async () => {
-  const saved = new Map([["wordleTeamDevice.v1:https://api.example", "b".repeat(43)]]);
+  const saved = new Map([[deviceStorageKey, "b".repeat(43)]]);
   const result = await start({ href: "https://game.example/#invite=" + invite, saved });
   const { panel, requests, stats } = result;
   const activeTeam = panel.querySelector(".details").children[0];
@@ -137,4 +138,14 @@ test("declining an invitation never creates a key or issues a join request", asy
   result.panel.querySelector("#accept-invite").querySelector(".decline").onclick();
   assert.equal(result.requests.some(request => request.path === "/invites/accept"), false);
   assert.equal(result.saved.size, 0);
+});
+
+test("the new beta ignores a previous browser identity and pending invitation", async () => {
+  const saved = new Map([["wordleTeamDevice.v1:https://api.example", "b".repeat(43)]]);
+  const session = new Map([["wordleTeamInvite.v2", invite]]);
+  const result = await start({ saved, session });
+  assert.deepEqual(result.requests, []);
+  await result.button.onclick();
+  assert.equal(result.panel.querySelector("#create").elements.nickname.required, true);
+  assert.equal(saved.size, 1);
 });

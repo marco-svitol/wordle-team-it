@@ -1,5 +1,5 @@
 import { odata, TableClient, type TransactionAction } from "@azure/data-tables";
-import { AzureCliCredential, ManagedIdentityCredential } from "@azure/identity";
+import { ManagedIdentityCredential } from "@azure/identity";
 
 type Values = Record<string, string | number | boolean | undefined>;
 export type Row = Values & { partitionKey: string; rowKey: string; etag?: string };
@@ -12,13 +12,11 @@ export interface Store {
 }
 
 export const directory = "directory";
-export const readyKey = "schema-v1";
 export const profileKey = (player: string) => "player-" + player;
 export const teamKey = (team: string) => "team-" + team;
 export const memberPrefix = (team: string) => "member-" + team + "-";
 export const inviteKey = (hash: string) => "invite-" + hash;
 export const resultPartition = (player: string) => "results-" + player;
-export const timestamp = (date: Date) => date.toISOString().replace("Z", "0000Z");
 
 export function statusOf(error: unknown): number | undefined {
   return (error as { statusCode?: number } | null)?.statusCode;
@@ -34,7 +32,7 @@ export function storageUnavailable(error: unknown): boolean {
     || ["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "ENOTFOUND", "REQUEST_SEND_ERROR"].includes(code ?? "");
 }
 
-export function tableClient(migration = false): TableClient {
+function tableClient(): TableClient {
   const name = process.env.WORDLE_TABLE_NAME;
   const endpoint = process.env.WORDLE_TABLE_ENDPOINT;
   const identity = process.env.WORDLE_TABLE_CLIENT_ID;
@@ -42,8 +40,8 @@ export function tableClient(migration = false): TableClient {
   if (process.env.WORDLE_TABLE_CONNECTION_STRING) {
     return TableClient.fromConnectionString(process.env.WORDLE_TABLE_CONNECTION_STRING, name);
   }
-  if (!endpoint || (!migration && !identity)) throw new Error("Table Storage configuration is incomplete");
-  return new TableClient(endpoint.replace(/\/$/, ""), name, migration ? new AzureCliCredential() : new ManagedIdentityCredential({ clientId: identity }));
+  if (!endpoint || !identity) throw new Error("Table Storage configuration is incomplete");
+  return new TableClient(endpoint.replace(/\/$/, ""), name, new ManagedIdentityCredential({ clientId: identity }));
 }
 
 function withKeys(entity: Values): Row {
@@ -76,12 +74,8 @@ export class AzureTableStore implements Store {
 }
 
 let store: Store | undefined;
-export async function activeStore(): Promise<Store> {
-  if (store) return store;
-  const candidate = new AzureTableStore(tableClient());
-  const schema = await candidate.get(directory, readyKey);
-  if (schema?.schemaVersion !== 1) throw new StorageUnavailableError("Table Storage import is pending");
-  return store = candidate;
+export function activeStore(): Store {
+  return store ??= new AzureTableStore(tableClient());
 }
 
 export function update(row: Row, fields: Values): Change {

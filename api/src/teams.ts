@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Player } from "./auth";
 import {
   activeStore, contention, directory, inviteKey, memberPrefix, profileKey, resultPartition, teamKey,
-  timestamp, update, StorageUnavailableError, type Change, type Row, type Store,
+  update, StorageUnavailableError, type Change, type Row, type Store,
 } from "./table-store";
 
 const calendar: { puzzleId(date: Date | number): string; index(id: string): number } = require("./calendar.js");
@@ -51,7 +51,7 @@ export function teamService(store: Store) {
   }
 
   function member(team: string, player: string, nickname: string, membership: string): Row {
-    return { partitionKey: directory, rowKey: memberPrefix(team) + player, player, nickname, membership, joinedAt: timestamp(new Date()) };
+    return { partitionKey: directory, rowKey: memberPrefix(team) + player, player, nickname, membership, joinedAt: new Date().toISOString() };
   }
 
   function roster(id: string) {
@@ -187,7 +187,7 @@ export function teamService(store: Store) {
         rows.push(...await Promise.all(members.slice(offset, offset + 8).map(async member => {
           let played = false, attempts = null, lastResult = null, weekly = 0, allTime = 0;
           for await (const result of store.list(resultPartition(String(member.player)), "0000-00-00", puzzleId + "~")) {
-            if (result.membership === undefined ? String(result.createdAt) <= String(member.joinedAt) : result.membership !== member.membership) continue;
+            if (result.membership !== member.membership) continue;
             const playedAttempts = Number(result.attempts) || null;
             if (result.rowKey === puzzleId) {
               played = true;
@@ -218,16 +218,16 @@ export function teamService(store: Store) {
   };
 }
 
-export async function listTeams(player: Player) { return teamService(await activeStore()).listTeams(player); }
+export async function listTeams(player: Player) { return teamService(activeStore()).listTeams(player); }
 export async function createTeam(...args: Parameters<ReturnType<typeof teamService>["createTeam"]>) {
-  return teamService(await activeStore()).createTeam(...args);
+  return teamService(activeStore()).createTeam(...args);
 }
-export async function createInvite(player: Player, id: string) { return teamService(await activeStore()).createInvite(player, id); }
-export async function previewInvite(token: unknown) { return teamService(await activeStore()).previewInvite(token); }
+export async function createInvite(player: Player, id: string) { return teamService(activeStore()).createInvite(player, id); }
+export async function previewInvite(token: unknown) { return teamService(activeStore()).previewInvite(token); }
 export async function acceptInvite(...args: Parameters<ReturnType<typeof teamService>["acceptInvite"]>) {
-  return teamService(await activeStore()).acceptInvite(...args);
+  return teamService(activeStore()).acceptInvite(...args);
 }
-export async function leaveTeam(player: Player, id: string) { return teamService(await activeStore()).leaveTeam(player, id); }
+export async function leaveTeam(player: Player, id: string) { return teamService(activeStore()).leaveTeam(player, id); }
 export async function teamDetails(...args: Parameters<ReturnType<typeof teamService>["teamDetails"]>) {
-  return teamService(await activeStore()).teamDetails(...args);
+  return teamService(activeStore()).teamDetails(...args);
 }

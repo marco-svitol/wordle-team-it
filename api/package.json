@@ -16,9 +16,7 @@
     "@azure/identity": "^4.7.0"
   },
   "devDependencies": {
-    "@types/mssql": "^9.1.7",
     "@types/node": "^22.0.0",
-    "mssql": "^11.0.1",
     "typescript": "^5.9.3"
   }
 }

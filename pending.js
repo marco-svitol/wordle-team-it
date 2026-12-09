@@ -3,7 +3,7 @@
   else root.PendingResults = factory();
 })(typeof globalThis === "object" ? globalThis : this, function () {
   "use strict";
-  var key = "teamPendingResults.v1";
+  var key = "teamPendingResults.v2";
   function read(storage) {
     var value = JSON.parse(storage.getItem(key) || "[]");
     if (!Array.isArray(value)) throw new Error("Invalid pending results");

@@ -3,8 +3,8 @@
   var apiBase = window.TEAM_CONFIG?.API_BASE_URL?.replace(/\/$/, "");
   if (!apiBase) return;
 
-  var deviceStorageKey = "wordleTeamDevice.v1:" + apiBase;
-  var invitationKey = "wordleTeamInvite.v2";
+  var deviceStorageKey = "wordleTeamDevice.v2:" + apiBase;
+  var invitationKey = "wordleTeamInvite.v3";
   var deviceKey = localStorage.getItem(deviceStorageKey);
   if (!/^[A-Za-z0-9_-]{43}$/.test(deviceKey || "")) deviceKey = null;
   function readInvitationLink() {
