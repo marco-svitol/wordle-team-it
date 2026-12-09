@@ -90,6 +90,11 @@ async function run(mode) {
     console.log("Empty table initialized.");
     return;
   }
+  if (mode === "--check") {
+    // Listing a page distinguishes an existing empty table from a missing table or missing RBAC.
+    await client.listEntities().byPage({ maxPageSize: 1 }).next();
+    if (await new AzureTableStore(client).get(directory, readyKey)) throw new Error("Table already activated.");
+  }
   process.env.SQL_AUTH_MODE = "azure-cli";
   const { withDatabase } = require("../dist/database");
   const cutover = mode === "--apply";
