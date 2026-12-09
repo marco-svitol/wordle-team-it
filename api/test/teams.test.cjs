@@ -95,3 +95,37 @@ test("Rome dates, result visibility and independent standings work with newly sa
   await assert.rejects(teams.teamDetails(anna, id, now, "2026-07-10"), { code: "invalid_puzzle" });
   await assert.rejects(teams.teamDetails(anna, id, now, "2026-06-31"), { code: "invalid_puzzle" });
 });
+
+test("only the current owner can remove a member, and a stale removal cannot remove a new membership", async t => {
+  const store = await fixture(t);
+  const teams = teamService(store);
+  const anna = player(1), bruno = player(2), carla = player(3);
+  const { id } = await teams.createTeam(anna, "Amici", "Anna");
+  const { token } = await teams.createInvite(anna, id);
+  await teams.acceptInvite(bruno, token, true, "Bruno");
+  await teams.acceptInvite(carla, token, true, "Carla");
+  const before = await teams.teamDetails(anna, id);
+  const carlaMembership = before.manageableMembers.find(member => member.nickname === "Carla").membershipId;
+  assert.equal((await teams.teamDetails(bruno, id)).manageableMembers, undefined);
+  await assert.rejects(teams.removeMember(bruno, id, carlaMembership), { status: 403, code: "forbidden" });
+  await assert.rejects(teams.removeMember(player(4), id, carlaMembership), { status: 403, code: "forbidden" });
+
+  await teams.removeMember(anna, id, carlaMembership);
+  assert.deepEqual((await teams.listTeams(carla)).teams, []);
+  await assert.rejects(teams.teamDetails(carla, id), { status: 403, code: "forbidden" });
+
+  await teams.acceptInvite(carla, token, true);
+  await teams.removeMember(anna, id, carlaMembership);
+  assert.equal((await teams.listTeams(carla)).teams[0].id, id);
+
+  await teams.leaveTeam(anna, id);
+  assert.equal((await teams.listTeams(bruno)).teams[0].owner, true);
+  const after = await teams.teamDetails(bruno, id);
+  assert.equal(after.manageableMembers.length, 1);
+  const newMembership = after.manageableMembers[0].membershipId;
+  assert.notEqual(newMembership, carlaMembership);
+  await assert.rejects(teams.removeMember(anna, id, newMembership), { status: 403, code: "forbidden" });
+  await teams.removeMember(bruno, id, newMembership);
+  assert.deepEqual((await teams.listTeams(carla)).teams, []);
+  assert.deepEqual((await teams.teamDetails(bruno, id)).members.map(member => member.nickname), ["Bruno"]);
+});

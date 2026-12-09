@@ -14,8 +14,9 @@ function text(value: unknown, max: number): string {
   if (typeof value !== "string" || !value.trim() || value.trim().length > max) throw new TeamError(400, "invalid_input");
   return value.trim();
 }
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function teamId(value: unknown): string {
-  if (typeof value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) throw new TeamError(400, "invalid_team");
+  if (typeof value !== "string" || !uuid.test(value)) throw new TeamError(400, "invalid_team");
   return value.toLowerCase();
 }
 function tokenKey(value: unknown): string {
@@ -57,6 +58,11 @@ export function teamService(store: Store) {
   function roster(id: string) {
     const prefix = memberPrefix(id);
     return store.list(directory, prefix, prefix.slice(0, -1) + ".");
+  }
+
+  async function detachMember(team: Row, profile: Row, member: Row, fields = { active: true }) {
+    // The team and profile ETags guard the roster deletion in the same batch.
+    await store.commit([update(team, fields), update(profile, { team: "", membership: "" }), ["delete", member]]);
   }
 
   async function invitation(key: string) {
@@ -157,9 +163,30 @@ export function teamService(store: Store) {
           fields.owner = String(successor?.player ?? key);
           fields.inviteEpoch = randomUUID();
         }
-        // The team and profile ETags also guard the roster deletion in this batch.
-        await store.commit([update(team, fields), update(profile, { team: "", membership: "" }),
-          ["delete", current]]);
+        await detachMember(team, profile, current, fields);
+        return { id };
+      });
+    },
+
+    async removeMember(player: Player, value: string, membership: string) {
+      const id = teamId(value), key = player.id.toString("hex");
+      if (!uuid.test(membership)) throw new TeamError(400, "invalid_member");
+      const membershipId = membership.toLowerCase();
+      return changeMembership(async () => {
+        const team = await store.get(directory, teamKey(id));
+        if (!team?.active || team.owner !== key) throw new TeamError(403, "forbidden");
+
+        for await (const member of roster(id)) {
+          if (member.membership !== membershipId) continue;
+          if (member.player === key) throw new TeamError(409, "use_leave_team");
+
+          const profile = await store.get(directory, profileKey(String(member.player)));
+          if (profile?.team === id && profile.membership === membershipId) {
+            await detachMember(team, profile, member);
+          }
+          break;
+        }
+        // A retry only targets the original membership, even if the player has rejoined.
         return { id };
       });
     },
@@ -213,7 +240,11 @@ export function teamService(store: Store) {
           return { ...row, points, rank: position };
         });
       }
-      return { team: { id, name: team.name }, today, puzzleId, reveal, members: rank("weekly"), allTimeMembers: rank("allTime") };
+      const manageableMembers = team.owner === key ? members
+        .filter(member => member.player !== key)
+        .map(member => ({ membershipId: member.membership, nickname: member.nickname }))
+        .sort((a, b) => String(a.nickname).localeCompare(String(b.nickname))) : undefined;
+      return { team: { id, name: team.name }, today, puzzleId, reveal, members: rank("weekly"), allTimeMembers: rank("allTime"), manageableMembers };
     },
   };
 }
@@ -228,6 +259,9 @@ export async function acceptInvite(...args: Parameters<ReturnType<typeof teamSer
   return teamService(activeStore()).acceptInvite(...args);
 }
 export async function leaveTeam(player: Player, id: string) { return teamService(activeStore()).leaveTeam(player, id); }
+export async function removeMember(player: Player, id: string, membershipId: string) {
+  return teamService(activeStore()).removeMember(player, id, membershipId);
+}
 export async function teamDetails(...args: Parameters<ReturnType<typeof teamService>["teamDetails"]>) {
   return teamService(activeStore()).teamDetails(...args);
 }
