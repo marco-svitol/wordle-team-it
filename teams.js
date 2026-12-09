@@ -227,6 +227,61 @@
       sync().catch(function (error) { showResult(message(error)); });
     } catch (error) { showResult(message(error)); }
   }
+  function inviteActions(team) {
+    var actions = document.createElement("div");
+    actions.className = "invite-actions";
+    var generate = document.createElement("button");
+    generate.textContent = "Crea link di invito";
+    actions.appendChild(generate);
+
+    generate.onclick = async function () {
+      generate.disabled = true;
+      show("Creazione del link di invito…");
+      try {
+        var result = await api("/teams/" + encodeURIComponent(team.id) + "/invites", "POST", {});
+        if (!actions.isConnected) return;
+        var url = new URL(location.pathname, location.origin);
+        url.hash = "invite=" + result.token;
+
+        var copy = document.createElement("button");
+        copy.textContent = "Copia link";
+        copy.onclick = async function () {
+          try {
+            await navigator.clipboard.writeText(url.href);
+            show("Link di invito copiato.");
+          } catch {
+            show("Il browser non ha copiato il link. Riprova con il pulsante.");
+          }
+        };
+        var shareData = { title: "Invito alla squadra «" + team.name + "»", url: url.href };
+        if (typeof navigator.share === "function" && (typeof navigator.canShare !== "function" || navigator.canShare(shareData))) {
+          var share = document.createElement("button");
+          share.textContent = "Condividi";
+          share.setAttribute("aria-label", "Condividi il link di invito");
+          share.onclick = async function () {
+            try {
+              await navigator.share(shareData);
+            } catch (error) {
+              if (error.name !== "AbortError") show("Condivisione non riuscita. Puoi usare «Copia link».");
+            }
+          };
+          copy.className = "copy-invite-link";
+          actions.replaceChildren(share, copy);
+          share.focus();
+        } else {
+          actions.replaceChildren(copy);
+          copy.focus();
+        }
+        show("");
+      } catch (error) {
+        if (actions.isConnected) show(message(error));
+      } finally {
+        generate.disabled = false;
+      }
+    };
+    return actions;
+  }
+
   function showTeam(team) {
     var section = document.createElement("section");
     section.className = "current-team";
@@ -234,28 +289,7 @@
     var actions = document.createElement("div");
     actions.className = "actions";
     section.appendChild(actions);
-    if (team.owner) {
-      var invite = document.createElement("button"), inviteUrl;
-      invite.textContent = "Copia link di invito";
-      invite.onclick = async function () {
-        invite.disabled = true;
-        try {
-          if (!inviteUrl) {
-            var result = await api("/teams/" + encodeURIComponent(team.id) + "/invites", "POST", {});
-            var url = new URL(location.pathname, location.origin);
-            url.hash = "invite=" + result.token;
-            inviteUrl = url.href;
-          }
-          await navigator.clipboard.writeText(inviteUrl);
-          show("Link di invito copiato.");
-        } catch (error) {
-          show(inviteUrl ? "Il browser non ha copiato il link. Riprova con il pulsante." : message(error));
-        } finally {
-          invite.disabled = false;
-        }
-      };
-      actions.appendChild(invite);
-    }
+    if (team.owner) actions.appendChild(inviteActions(team));
     var ranking = document.createElement("div");
     var leave = document.createElement("button");
     leave.className = "secondary leave-team";

@@ -18,6 +18,8 @@
 .team-panel table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
 .team-panel td, .team-panel th { padding: 8px 4px; border-bottom: 1px solid var(--color-tone-5); overflow-wrap: anywhere; }
 .team-panel .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.team-panel .invite-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.team-panel button.copy-invite-link { background: transparent; color: var(--color-tone-1); font-size: .85rem; text-decoration: underline; }
 .team-panel .invitation { border: 1px solid var(--color-tone-4); padding: 14px; margin-top: 16px; overflow-wrap: anywhere; }
 .team-panel .invitation h3 { margin-top: 0; }
 
