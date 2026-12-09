@@ -1,10 +1,10 @@
-# Parole in Squadra
+# Par-le in squadra
 
-[Gioca a Parole in Squadra](https://marco-svitol.github.io/wordle-team-it/)
+[Gioca a Par-le in squadra](https://marco-svitol.github.io/wordle-team-it/)
 
 ## Crediti
 
-- Parole in Squadra è un fork di **Parle**, l'adattamento italiano di **Pietro Peterlongo**. [Parle](https://pietroppeter.github.io/wordle-it/) · [Sito dell’autore](https://pietroppeter.github.io/) · [Repository di Parle](https://github.com/pietroppeter/wordle-it)
+- Par-le in squadra è un fork di **Parle**, l'adattamento italiano di **Pietro Peterlongo**. [Parle](https://pietroppeter.github.io/wordle-it/) · [Sito dell’autore](https://pietroppeter.github.io/) · [Repository di Parle](https://github.com/pietroppeter/wordle-it)
 - **Wordle** è stato creato da **Josh Wardle** e acquisito da **The New York Times** nel 2022. [Wordle](https://www.nytimes.com/games/wordle/index.html) · [Annuncio dell’acquisizione](https://www.nytimes.com/2022/01/31/business/media/new-york-times-wordle.html)
 - Le liste italiane derivano da **paroleitaliane** di napolux e da **AnagramSolver** di sigmasaur. **Parolette** ha fornito spunti per altre parole. [paroleitaliane](https://github.com/napolux/paroleitaliane) · [AnagramSolver](https://github.com/sigmasaur/AnagramSolver) · [Parolette](https://parolette.netlify.app/) · [Come è stato costruito il dizionario](dict/index.html)
 
@@ -37,7 +37,7 @@ e la condivisione rimangono utilizzabili quando non sono disponibili.
 
 ## English
 
-Parole in Squadra is a beta fork of Pietro Peterlongo’s Italian adaptation
+Par-le in squadra is a beta fork of Pietro Peterlongo’s Italian adaptation
 of Josh Wardle’s Wordle. See [Credits](#crediti) for the original projects
 and Italian word-list sources.
 
