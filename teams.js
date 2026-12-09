@@ -442,10 +442,10 @@
         : "Sei in vetta! Ora prova a tenerti il primo posto.";
     } else if (own.rank === members[members.length - 1].rank) {
       icon.textContent = "💪";
-      comment = "La rimonta comincia dal prossimo PARLE!";
+      comment = "La rimonta comincia dalla prossima parola!";
     } else {
       icon.textContent = "🎯";
-      comment = "Un buon PARLE può farti guadagnare posizioni!";
+      comment = "Una buona partita può farti guadagnare posizioni!";
     }
     position.className = "rank-message";
     position.append(icon, " " + own.rank + "º posto questa settimana"
