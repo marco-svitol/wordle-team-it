@@ -77,6 +77,9 @@
       case "team_creation_conflict": return "Questa richiesta è già stata usata. Riprova a creare la squadra.";
       case "profile_required": return "Scegli un nickname per continuare.";
       case "invalid_invite": return "Questo invito non è valido o è scaduto.";
+      case "forbidden": return "Questa azione non è disponibile per il tuo profilo.";
+      case "use_leave_team": return "Usa «Lascia la squadra» per uscire.";
+      case "invalid_member": return "Questo membro non è più disponibile. Ricarica la squadra.";
       case "invalid_input": return "Controlla il nome e il nickname.";
       case "invalid_puzzle": return "Il riepilogo è disponibile per la sfida di oggi e quella di ieri.";
       case "storage_unavailable":
@@ -244,7 +247,7 @@
         url.hash = "invite=" + result.token;
 
         var copy = document.createElement("button");
-        copy.textContent = "Copia link";
+        copy.textContent = "Copia invito";
         copy.onclick = async function () {
           try {
             await navigator.clipboard.writeText(url.href);
@@ -256,13 +259,12 @@
         var shareData = { title: "Invito alla squadra «" + team.name + "»", url: url.href };
         if (typeof navigator.share === "function" && (typeof navigator.canShare !== "function" || navigator.canShare(shareData))) {
           var share = document.createElement("button");
-          share.textContent = "Condividi";
-          share.setAttribute("aria-label", "Condividi il link di invito");
+          share.textContent = "Condividi invito";
           share.onclick = async function () {
             try {
               await navigator.share(shareData);
             } catch (error) {
-              if (error.name !== "AbortError") show("Condivisione non riuscita. Puoi usare «Copia link».");
+              if (error.name !== "AbortError") show("Condivisione non riuscita. Puoi usare «Copia invito».");
             }
           };
           copy.className = "copy-invite-link";
@@ -307,6 +309,12 @@
       finally { leave.disabled = false; }
     };
     actions.appendChild(leave);
+    var manager = document.createElement("details");
+    manager.className = "member-manager";
+    manager.hidden = true;
+    manager.innerHTML = "<summary>Gestisci membri</summary><ul></ul>";
+    var memberList = manager.querySelector("ul");
+    section.appendChild(manager);
     section.appendChild(ranking);
 
     var legend = document.createElement("details");
@@ -315,6 +323,37 @@
       + "<p>Una soluzione in 1, 2, 3, 4, 5 o 6 mosse vale rispettivamente 6, 5, 4, 3, 2 o 1 punto. Una sfida non risolta vale 0 punti.</p>"
       + "<p>La settimana va da lunedì a domenica. La classifica di sempre conta i punti guadagnati da quando ciascun giocatore fa parte della squadra.</p>";
     section.appendChild(legend);
+
+    function showManageableMembers(members) {
+      manager.hidden = !members?.length;
+      memberList.replaceChildren();
+      for (const member of members ?? []) {
+        var row = document.createElement("li"), name = document.createElement("span");
+        name.textContent = member.nickname;
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "secondary remove-member";
+        remove.textContent = "Rimuovi";
+        remove.setAttribute("aria-label", "Rimuovi " + member.nickname);
+        remove.onclick = async function () {
+          if (!window.confirm("Vuoi rimuovere «" + member.nickname + "» dalla squadra?")) return;
+          remove.disabled = true;
+          try {
+            await api("/teams/" + encodeURIComponent(team.id) + "/members/" + encodeURIComponent(member.membershipId), "DELETE");
+            show("Hai rimosso «" + member.nickname + "» dalla squadra.");
+            await loadStandings();
+            if (!manager.hidden) manager.querySelector("summary").focus();
+          } catch (error) {
+            show(message(error));
+            if (error.status === 403) await loadStandings();
+          } finally {
+            remove.disabled = false;
+          }
+        };
+        row.append(name, remove);
+        memberList.appendChild(row);
+      }
+    }
 
     async function loadStandings() {
       ranking.textContent = "Caricamento della classifica…";
@@ -334,6 +373,7 @@
           rankings.unshift(positionMessage(ownWeek, data.members, allTimeRank));
         }
         ranking.replaceChildren(...rankings);
+        showManageableMembers(data.manageableMembers);
         var pending = PendingResults.read(localStorage).some(item => item.account === deviceKey && item.puzzleId === puzzleId);
         if (data.reveal) return;
         if (["WIN", "FAIL"].includes(game.gameStatus) && !pending) {
@@ -352,6 +392,17 @@
         }
       } catch (error) {
         if (!ranking.isConnected) return;
+        if (error.status === 403) {
+          showManageableMembers([]);
+          try {
+            await refresh();
+            if (memberships[0]?.id !== team.id) {
+              renderTeam();
+              show("La tua appartenenza alla squadra è cambiata.");
+              return;
+            }
+          } catch { /* The ranking retry also checks membership. */ }
+        }
         ranking.textContent = message(error) + " ";
         var retry = document.createElement("button");
         retry.className = "secondary";

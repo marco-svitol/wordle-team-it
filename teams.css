@@ -18,7 +18,8 @@
 .team-panel table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
 .team-panel td, .team-panel th { padding: 8px 4px; border-bottom: 1px solid var(--color-tone-5); overflow-wrap: anywhere; }
 .team-panel .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
-.team-panel .invite-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.team-panel .invite-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.team-panel .invite-actions button { min-height: 44px; }
 .team-panel button.copy-invite-link { background: transparent; color: var(--color-tone-1); font-size: .85rem; text-decoration: underline; }
 .team-panel .invitation { border: 1px solid var(--color-tone-4); padding: 14px; margin-top: 16px; overflow-wrap: anywhere; }
 .team-panel .invitation h3 { margin-top: 0; }
@@ -28,3 +29,9 @@
 .team-panel .points-legend { margin-top: 14px; }
 .team-panel summary { cursor: pointer; }
 .team-panel .rank-message { padding: 10px 12px; border-radius: 6px; background: var(--color-tone-6); line-height: 1.4; }
+
+.team-panel .member-manager { margin: 12px 0; }
+.team-panel .member-manager ul { margin: 8px 0; padding: 0; list-style: none; }
+.team-panel .member-manager li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.team-panel .member-manager li span { overflow-wrap: anywhere; }
+.team-panel .remove-member { min-height: 44px; }
