@@ -1,5 +1,13 @@
 # Par🇮🇹le
 
+[Gioca a Wordle Team IT](https://marco-svitol.github.io/wordle-team-it/)
+
+## Crediti
+
+- Wordle Team IT è un fork di **Parle**, l'adattamento italiano di **Pietro Peterlongo**. [Parle](https://pietroppeter.github.io/wordle-it/) · [Sito dell’autore](https://pietroppeter.github.io/) · [Repository di Parle](https://github.com/pietroppeter/wordle-it)
+- **Wordle** è stato creato da **Josh Wardle** e acquisito da **The New York Times** nel 2022. [Wordle](https://www.nytimes.com/games/wordle/index.html) · [Annuncio dell’acquisizione](https://www.nytimes.com/2022/01/31/business/media/new-york-times-wordle.html)
+- Le liste italiane derivano da **paroleitaliane** di napolux e da **AnagramSolver** di sigmasaur. **Parolette** ha fornito spunti per altre parole. [paroleitaliane](https://github.com/napolux/paroleitaliane) · [AnagramSolver](https://github.com/sigmasaur/AnagramSolver) · [Parolette](https://parolette.netlify.app/) · [Come è stato costruito il dizionario](dict/index.html)
+
 ## Calendario e rilascio del frontend
 
 Il puzzle cambia a mezzanotte di Europe/Rome. Una partita iniziata
@@ -27,19 +35,11 @@ Per configurazione, rilascio e collaudo della beta consultare il
 [runbook](docs/beta.md). Squadre richiede l'API; il gioco singolo
 e la condivisione rimangono utilizzabili quando non sono disponibili.
 
-https://marco-svitol.github.io/wordle-team-it/
+## English
 
-Una versione italiana (non ufficiale) di [WORDLE](https://www.nytimes.com/games/wordle/index.html).
-
-Dizionari presi da https://github.com/napolux/paroleitaliane e https://github.com/sigmasaur/AnagramSolver
-
-# English
-
-An italian version of https://www.nytimes.com/games/wordle/index.html.
-
-Current status is beta: it should mostly work, usage might find issues.
-
-Italian words taken from https://github.com/napolux/paroleitaliane and https://github.com/sigmasaur/AnagramSolver
+Wordle Team IT is a beta fork of Pietro Peterlongo’s Italian adaptation
+of Josh Wardle’s Wordle. See [Credits](#crediti) for the original projects
+and Italian word-list sources.
 
 Apart from English translation, the actual work was to replace two list of words in the original javascript. The hint for this came to me from: https://bert.org/2021/11/24/the-best-starting-word-in-wordle/
 
