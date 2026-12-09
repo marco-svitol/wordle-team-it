@@ -35,3 +35,13 @@ altri file:
 - la word list totale è: curated + big5 - removed + add
 - le parole soluzioni sono tutte e sole quelle di curated
 - fixed.txt sono le prime parole da usare e devono essere presenti in curated
+
+## Revisione delle soluzioni di Par-le in squadra
+
+Dal 1º gennaio 2027, `solutions.js` applica le sostituzioni editoriali dopo
+aver scelto lo slot con il calendario Europe/Rome. L'ordine della lista di
+base e gli identificativi delle partite restano stabili. Le sostituzioni
+riguardano alcuni termini contestati o poco comuni e riducono da nove a sei
+le possibili soluzioni con il finale `-etto`. Le parole ritirate come
+soluzioni restano accettate come tentativi. Il link **Segnala questa parola**
+in Statistiche apre una segnalazione con data e numero di partita.

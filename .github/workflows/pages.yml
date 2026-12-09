@@ -28,6 +28,8 @@ jobs:
           done
       - name: Test statistics backup
         run: node --test test/statistics.test.js
+      - name: Test solution curation
+        run: node --test test/solutions.test.js
       - name: Configure frontend
         env:
           API_BASE_URL: ${{ vars.API_BASE_URL }}
