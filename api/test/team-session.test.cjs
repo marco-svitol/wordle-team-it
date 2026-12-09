@@ -5,6 +5,7 @@ const { join } = require("node:path");
 const { setImmediate } = require("node:timers/promises");
 const { runInNewContext } = require("node:vm");
 const { webcrypto } = require("node:crypto");
+const PendingResults = require("../../pending.js");
 
 const source = readFileSync(join(__dirname, "..", "..", "teams.js"), "utf8");
 const invite = "a".repeat(43);
@@ -24,7 +25,7 @@ function element() {
   };
 }
 
-async function start({ href = "https://game.example/", saved = new Map(), session = new Map() } = {}) {
+async function start({ href = "https://game.example/", saved = new Map(), session = new Map(), completed = null, published = false } = {}) {
   const requests = [], dialog = element(), button = element();
   const storage = map => ({
     getItem: key => map.get(key) ?? null,
@@ -39,6 +40,9 @@ async function start({ href = "https://game.example/", saved = new Map(), sessio
     confirm: () => true,
   };
   const game = {
+    gameStatus: completed ? (completed.attempts === null ? "FAIL" : "WIN") : "IN_PROGRESS",
+    puzzleId: completed?.puzzleId,
+    rowIndex: completed?.attempts,
     shadowRoot: element(),
     showStatsModal() { events.get("game-results-opened")({ detail: { stats } }); },
   };
@@ -52,7 +56,7 @@ async function start({ href = "https://game.example/", saved = new Map(), sessio
     location: new URL(href),
     history: { replaceState(_state, _title, url) { visibleUrl = url; } },
     localStorage: storage(saved), sessionStorage: storage(session),
-    PendingResults: { read: () => [], flush: async () => [] },
+    PendingResults,
     document: {
       body: { appendChild() {} },
       createElement(tag) {
@@ -68,10 +72,11 @@ async function start({ href = "https://game.example/", saved = new Map(), sessio
       if (path === "/teams" && method === "POST") team = { id: "team", nickname: "Bruno", name: "Amici" };
       if (path === "/invites/accept") team = { id: "other", nickname: "Bruno", name: "Famiglia" };
       if (method === "DELETE") team = null;
+      if (path === "/results") published = true;
       let result;
       if (path === "/invites/preview") result = { id: "other", name: "Famiglia", inviter: "Ada" };
       else if (path === "/teams") result = { teams: team ? [team] : [] };
-      else result = { reveal: true, members: [] };
+      else result = { reveal: published, members: [] };
       return { ok: true, json: async () => result };
     },
   });
@@ -148,4 +153,32 @@ test("the new beta ignores a previous browser identity and pending invitation", 
   await result.button.onclick();
   assert.equal(result.panel.querySelector("#create").elements.nickname.required, true);
   assert.equal(saved.size, 1);
+});
+
+test("a completed solo puzzle is published when the player creates a team", async () => {
+  const completed = { puzzleId: "2026-12-09", attempts: 3 };
+  const entry = await start({ completed });
+  await entry.button.onclick();
+  const form = entry.panel.querySelector("#create");
+  form.elements.name.value = "Amici";
+  form.elements.nickname.value = "Bruno";
+  await form.onsubmit({ preventDefault() {} });
+  await setImmediate();
+
+  const results = entry.requests.filter(request => request.path === "/results");
+  assert.equal(results.length, 1);
+  assert.deepEqual(results[0].body, completed);
+  assert.ok(entry.requests.indexOf(results[0]) > entry.requests.findIndex(request => request.path === "/teams" && request.method === "POST"));
+
+  const reload = await start({ saved: entry.saved, completed, published: true });
+  assert.equal(reload.requests.some(request => request.path === "/results"), false);
+});
+
+test("reopening an existing team publishes a completed puzzle the old UI left unsent", async () => {
+  const completed = { puzzleId: "2026-12-09", attempts: null };
+  const saved = new Map([[deviceStorageKey, "b".repeat(43)]]);
+  const result = await start({ saved, completed });
+  const resultRequests = result.requests.filter(request => request.path === "/results");
+  assert.equal(resultRequests.length, 1);
+  assert.deepEqual(resultRequests[0].body, completed);
 });

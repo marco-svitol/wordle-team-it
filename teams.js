@@ -224,11 +224,18 @@
     })().finally(function () { syncPromise = null; });
     return syncPromise;
   }
-  function publish(result) {
+  async function publish(result) {
     try {
       PendingResults.put(localStorage, deviceKey, result);
-      sync().catch(function (error) { showResult(message(error)); });
+      await sync();
     } catch (error) { showResult(message(error)); }
+  }
+  function pendingResult(puzzleId) {
+    return PendingResults.read(localStorage).find(item => item.account === deviceKey && item.puzzleId === puzzleId);
+  }
+  function completedResult(puzzleId) {
+    if (game.puzzleId !== puzzleId || !["WIN", "FAIL"].includes(game.gameStatus)) return null;
+    return { puzzleId, attempts: game.gameStatus === "WIN" ? game.rowIndex : null };
   }
   function inviteActions(team) {
     var actions = document.createElement("div");
@@ -361,11 +368,26 @@
         await (syncPromise || sync());
         if (!ranking.isConnected) return;
         var puzzleId = game.puzzleId;
-        var data = await api("/teams/" + encodeURIComponent(team.id) + "?puzzleId=" + encodeURIComponent(puzzleId));
+        var path = "/teams/" + encodeURIComponent(team.id) + "?puzzleId=" + encodeURIComponent(puzzleId);
+        var data = await api(path);
         if (!ranking.isConnected) return;
+
+        var local = completedResult(puzzleId);
+        var pending = pendingResult(puzzleId);
+        if (local && !data.reveal && !pending) {
+          await publish(local);
+          if (!ranking.isConnected) return;
+          pending = pendingResult(puzzleId);
+          if (!pending) data = await api(path);
+        }
+        if (!ranking.isConnected) return;
+
+        var localStatus = pending?.status === "pending" ? "In attesa di invio"
+          : pending ? "Non pubblicato"
+          : data.reveal ? "Non conteggiato in questa squadra" : "Non pubblicato";
         var rankings = [
-          standingsTable(data.members, "Classifica settimanale", "Punti della settimana"),
-          standingsTable(data.allTimeMembers ?? [], "Classifica di sempre", "Punti totali"),
+          standingsTable(data.members, "Classifica settimanale", "Punti della settimana", puzzleId, local, localStatus),
+          standingsTable(data.allTimeMembers ?? [], "Classifica di sempre", "Punti totali", puzzleId, local, localStatus),
         ];
         var ownWeek = data.members.find(member => member.isYou);
         var allTimeRank = data.allTimeMembers?.find(member => member.isYou)?.rank;
@@ -374,18 +396,7 @@
         }
         ranking.replaceChildren(...rankings);
         showManageableMembers(data.manageableMembers);
-        var pending = PendingResults.read(localStorage).some(item => item.account === deviceKey && item.puzzleId === puzzleId);
-        if (data.reveal) return;
-        if (["WIN", "FAIL"].includes(game.gameStatus) && !pending) {
-          var feedback = document.createElement("p"), publishButton = document.createElement("button");
-          feedback.textContent = "Hai completato questa sfida su questo browser. Puoi aggiungere il risultato alla classifica.";
-          publishButton.textContent = "Pubblica il risultato di questa sfida";
-          publishButton.onclick = function () {
-            publish({ puzzleId, attempts: game.gameStatus === "WIN" ? game.rowIndex : null });
-            loadStandings();
-          };
-          ranking.append(feedback, publishButton);
-        } else {
+        if (!data.reveal) {
           var spoilerNotice = document.createElement("p");
           spoilerNotice.textContent = "Gli esiti della sfida compaiono dopo la pubblicazione del tuo risultato.";
           ranking.appendChild(spoilerNotice);
@@ -441,7 +452,11 @@
       + (allTimeRank ? " · " + allTimeRank + "º di sempre. " : ". ") + comment);
     return position;
   }
-  function standingsTable(members, title, pointsHeading) {
+  function resultLabel(attempts) {
+    if (attempts === null) return "Non risolto";
+    return attempts === 1 ? "1 mossa" : attempts + " mosse";
+  }
+  function standingsTable(members, title, pointsHeading, puzzleId, local, localStatus) {
     var table = document.createElement("table");
     table.innerHTML = '<caption></caption><thead><tr><th scope="col">Pos.</th><th scope="col">Giocatore</th><th scope="col">Ultimo risultato</th><th scope="col"></th></tr></thead>';
     table.querySelector("caption").textContent = title;
@@ -450,18 +465,32 @@
     members.forEach(function (member) {
       var row = document.createElement("tr");
       if (member.isYou) row.className = "own-result";
-      var name = member.isYou ? member.nickname + " (tu)" : member.nickname;
+      row.insertCell().textContent = member.rank;
+      row.insertCell().textContent = member.isYou ? member.nickname + " (tu)" : member.nickname;
+      var result = row.insertCell();
       var last = member.lastResult;
-      var result = "—";
-      if (last) {
-        var moves = last.attempts === null ? "Non risolto" : last.attempts === 1 ? "1 mossa" : last.attempts + " mosse";
-        result = moves + " (" + last.points + (last.points === 1 ? " punto)" : " punti)");
+      var noteText;
+      if (member.isYou && local && last?.puzzleId !== puzzleId) {
+        result.textContent = resultLabel(local.attempts);
+        noteText = localStatus;
+      } else if (last) {
+        result.textContent = resultLabel(last.attempts) + " (" + last.points + (last.points === 1 ? " punto)" : " punti)");
+        if (last.puzzleId !== puzzleId) {
+          noteText = member.played ? "Esito di questa sfida nascosto" : "Non ha giocato questa sfida";
+        }
+      } else if (member.played) {
+        result.textContent = "Ha giocato";
+        noteText = "Esito nascosto";
+      } else {
+        result.textContent = "Non ha giocato";
       }
-      [member.rank, name, result, member.points].forEach(function (value) {
-        var cell = document.createElement("td");
-        cell.textContent = String(value);
-        row.appendChild(cell);
-      });
+      if (noteText) {
+        var note = document.createElement("small");
+        note.className = "last-result-note";
+        note.textContent = noteText;
+        result.appendChild(note);
+      }
+      row.insertCell().textContent = member.points;
       tbody.appendChild(row);
     });
     table.appendChild(tbody);
