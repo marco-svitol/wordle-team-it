@@ -869,43 +869,138 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
       }(va(a, e))
   }
   var Sa = document.createElement("template");
-  Sa.innerHTML = '\n  <style>\n  .setting {\n    display: flex;\n    justify-content: space-between;\n    align-items: center;\n    border-bottom: 1px solid var(--color-tone-4);\n    padding: 16px 0;\n  }\n\n  a, a:visited {\n    color: var(--color-tone-2);\n  }\n\n  .title {\n    font-size: 18px;\n  }\n  .text {\n    padding-right: 8px;\n  }\n  .description {\n    font-size: 12px;\n    color: var(--color-tone-2);\n  }\n\n  #footnote {\n    margin-top: 16px;\n    padding: 16px;\n    color: var(--color-tone-2);\n    font-size: 12px;\n    text-align: right;\n  }\n\n  .credits {\n    padding: 16px 16px 0;\n    font-size: 14px;\n    line-height: 1.5;\n  }\n\n  .credits h2 {\n    margin: 0 0 8px;\n    font-size: 16px;\n  }\n\n  .credits p {\n    margin: 0 0 8px;\n  }\n\n  .credits a {\n    color: var(--color-tone-1);\n  }\n\n  @media only screen and (min-device-width : 320px) and (max-device-width : 480px) {\n    .setting {\n      padding: 16px;\n    }\n  }\n\n  </style>\n  <div class="sections">\n    <section>\n      <div class="setting">\n        <div class="text">\n          <div class="title">Il gioco si fa duro</div>\n          <div class="description">Ogni lettera nota deve essere usata nei tentativi successivi</div>\n        </div>\n        <div class="control">\n          <game-switch id="hard-mode" name="hard-mode"></game-switch>\n        </div>\n      </div>\n      <div class="setting">\n        <div class="text">\n          <div class="title">Tema nero</div>\n        </div>\n        <div class="control">\n          <game-switch id="dark-theme" name="dark-theme"></game-switch>\n        </div>\n      </div>\n      <div class="setting">\n        <div class="text">\n          <div class="title">Colori ad alto contrasto</div>\n        </div>\n        <div class="control">\n          <game-switch id="color-blind-theme" name="color-blind-theme"></game-switch>\n        </div>\n      </div>\n    </section>\n\n    <section>\n      <div class="setting">\n        <div class="text">\n          <div class="title">Feedback</div>\n        </div>\n        <div class="control">\n          <a href="https://github.com/marco-svitol/wordle-team-it/issues/new" target="_blank" rel="noopener" title="github.com/marco-svitol/wordle-team-it">GitHub</a>\n        </div>\n      </div>\n    </section>\n  </div>\n  <section class="credits" aria-labelledby="credits-heading">\n    <h2 id="credits-heading">Crediti</h2>\n    <p>Adattamento italiano <a href="https://pietroppeter.github.io/wordle-it/" target="_blank" rel="noopener">Parle</a> di <a href="https://pietroppeter.github.io/" target="_blank" rel="noopener">Pietro Peterlongo</a>.</p>\n    <p><a href="https://www.nytimes.com/games/wordle/index.html" target="_blank" rel="noopener">Wordle</a> è stato creato da Josh Wardle ed è oggi pubblicato da The New York Times.</p>\n    <p>Dizionari italiani da <a href="https://github.com/napolux/paroleitaliane" target="_blank" rel="noopener">paroleitaliane (napolux)</a> e <a href="https://github.com/sigmasaur/AnagramSolver" target="_blank" rel="noopener">AnagramSolver (sigmasaur)</a>, con spunti da <a href="https://parolette.netlify.app/" target="_blank" rel="noopener">Parolette</a>.</p>\n  </section>\n  <div id="footnote">\n    <div id="puzzle-number"></div>\n    <div id="build-info"></div>\n  </div>\n';
-  Sa.content.querySelector("#footnote").insertAdjacentHTML("beforebegin", `
-    <section class="stats-backup" aria-labelledby="stats-backup-title">
-      <h2 id="stats-backup-title">Backup delle statistiche</h2>
-      <p>Salva una copia delle statistiche personali e della serie per trasferirle su un altro dispositivo.</p>
-      <div class="stats-profile-option" hidden>
-        <label><input type="checkbox" id="include-team-profile"> Includi il profilo squadra</label>
-        <p>Conserva il file in un posto privato. Chi lo ha può usare il tuo profilo squadra.</p>
-      </div>
-      <div class="stats-backup-actions">
-        <button type="button" id="export-statistics">Esporta statistiche</button>
-        <button type="button" id="import-statistics">Importa statistiche</button>
-        <input type="file" id="statistics-file" accept=".json,application/json" hidden>
-      </div>
-      <p id="statistics-feedback" role="status"></p>
-    </section>
-  `);
-  Sa.content.querySelector("style").textContent += `
-    .stats-backup { padding: 16px 16px 0; font-size: 14px; line-height: 1.5; }
-    .stats-backup h2 { margin: 0 0 8px; font-size: 16px; }
-    .stats-backup p { margin: 0 0 8px; }
-    .stats-profile-option { margin: 8px 0 12px; }
-    .stats-profile-option p { font-size: 13px; margin: 4px 0 0; }
-    .stats-backup-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; }
-    .stats-backup button {
-      background: var(--color-tone-5);
-      border: 0;
-      border-radius: 4px;
-      color: inherit;
-      cursor: pointer;
-      font: inherit;
-      min-height: 44px;
-      padding: 6px 12px;
-    }
-    #statistics-feedback:not(:empty) { margin-top: 8px; }
-  `;
+  Sa.innerHTML = `
+  <style>
+  .setting {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--color-tone-4);
+    padding: 16px 0;
+  }
 
+  a, a:visited {
+    color: var(--color-tone-2);
+  }
+
+  .title {
+    font-size: 18px;
+  }
+  .text {
+    padding-right: 8px;
+  }
+  .description {
+    font-size: 12px;
+    color: var(--color-tone-2);
+  }
+
+  #footnote {
+    margin-top: 16px;
+    padding: 16px;
+    color: var(--color-tone-2);
+    font-size: 12px;
+    text-align: right;
+  }
+
+  .setting-disclosure { border-bottom: 1px solid var(--color-tone-4); }
+  .setting-disclosure summary { cursor: pointer; font-size: 18px; padding: 16px 0; }
+  .setting-content { padding-bottom: 16px; font-size: 14px; line-height: 1.5; }
+  .setting-content p { margin: 0 0 8px; }
+  .setting-content p:last-child { margin-bottom: 0; }
+  .setting-content a { color: var(--color-tone-1); }
+  .stats-profile-option { margin: 8px 0 12px; }
+  .stats-profile-option p { font-size: 13px; margin: 4px 0 0; }
+  .stats-backup-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+  .stats-backup button {
+    background: var(--color-tone-5);
+    border: 0;
+    border-radius: 4px;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    min-height: 44px;
+    padding: 6px 12px;
+  }
+  #statistics-feedback:not(:empty) { margin-top: 8px; }
+
+  @media only screen and (min-device-width : 320px) and (max-device-width : 480px) {
+    .setting, .setting-disclosure summary {
+      padding: 16px;
+    }
+    .setting-content {
+      padding: 0 16px 16px;
+    }
+  }
+
+  </style>
+  <div class="sections">
+    <section>
+      <div class="setting">
+        <div class="text">
+          <div class="title">Il gioco si fa duro</div>
+          <div class="description">Ogni lettera nota deve essere usata nei tentativi successivi</div>
+        </div>
+        <div class="control">
+          <game-switch id="hard-mode" name="hard-mode"></game-switch>
+        </div>
+      </div>
+      <div class="setting">
+        <div class="text">
+          <div class="title">Tema nero</div>
+        </div>
+        <div class="control">
+          <game-switch id="dark-theme" name="dark-theme"></game-switch>
+        </div>
+      </div>
+      <div class="setting">
+        <div class="text">
+          <div class="title">Colori ad alto contrasto</div>
+        </div>
+        <div class="control">
+          <game-switch id="color-blind-theme" name="color-blind-theme"></game-switch>
+        </div>
+      </div>
+    </section>
+    <details class="setting-disclosure stats-backup">
+      <summary>Backup delle statistiche</summary>
+      <div class="setting-content">
+        <p>Salva una copia delle statistiche personali e della serie per trasferirle su un altro dispositivo.</p>
+        <div class="stats-profile-option" hidden>
+          <label><input type="checkbox" id="include-team-profile"> Includi il profilo squadra</label>
+          <p>Conserva il file in un posto privato. Chi lo ha può usare il tuo profilo squadra.</p>
+        </div>
+        <div class="stats-backup-actions">
+          <button type="button" id="export-statistics">Esporta statistiche</button>
+          <button type="button" id="import-statistics">Importa statistiche</button>
+          <input type="file" id="statistics-file" accept=".json,application/json" hidden>
+        </div>
+        <p id="statistics-feedback" role="status"></p>
+      </div>
+    </details>
+    <details class="setting-disclosure credits">
+      <summary>Crediti</summary>
+      <div class="setting-content">
+        <p>Adattamento italiano <a href="https://pietroppeter.github.io/wordle-it/" target="_blank" rel="noopener">Parle</a> di <a href="https://pietroppeter.github.io/" target="_blank" rel="noopener">Pietro Peterlongo</a>.</p>
+        <p><a href="https://www.nytimes.com/games/wordle/index.html" target="_blank" rel="noopener">Wordle</a> è stato creato da Josh Wardle ed è oggi pubblicato da The New York Times.</p>
+        <p>Dizionari italiani da <a href="https://github.com/napolux/paroleitaliane" target="_blank" rel="noopener">paroleitaliane (napolux)</a> e <a href="https://github.com/sigmasaur/AnagramSolver" target="_blank" rel="noopener">AnagramSolver (sigmasaur)</a>, con spunti da <a href="https://parolette.netlify.app/" target="_blank" rel="noopener">Parolette</a>.</p>
+      </div>
+    </details>
+    <section>
+      <div class="setting">
+        <div class="text">
+          <div class="title">Feedback</div>
+        </div>
+        <div class="control">
+          <a href="https://github.com/marco-svitol/wordle-team-it/issues/new" target="_blank" rel="noopener" title="github.com/marco-svitol/wordle-team-it">GitHub</a>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div id="footnote">
+    <div id="puzzle-number"></div>
+    <div id="build-info"></div>
+  </div>
+  `;
   var _a = function(e) {
       n(t, e);
       var a = h(t);
