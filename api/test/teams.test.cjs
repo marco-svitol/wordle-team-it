@@ -1,8 +1,10 @@
 const { test } = require("node:test");
+const { createHash } = require("node:crypto");
 const assert = require("node:assert/strict");
 const { teamService } = require("../dist/teams");
 const { storeResult } = require("../dist/results");
 const { fixture } = require("./table-fixture.cjs");
+const { directory, inviteKey, teamKey } = require("../dist/table-store");
 
 const player = id => ({ id: Buffer.alloc(32, id) });
 const teamId = "01234567-0123-0123-0123-0123456789ab";
@@ -41,18 +43,32 @@ test("simultaneous invites cannot create two memberships and acceptance can be r
   assert.equal((await teams.listTeams(guest)).teams[0].nickname, "Carla");
 });
 
-test("ownership passes to a remaining member and old invitations are revoked", async t => {
-  const teams = teamService(await fixture(t));
+test("ownership passes to a remaining member and the previous owner’s invitations are revoked", async t => {
+  const store = await fixture(t);
+  const teams = teamService(store);
   const owner = player(1), guest = player(2);
   const { id } = await teams.createTeam(owner, "Amici", "Anna");
   const { token } = await teams.createInvite(owner, id);
   await teams.acceptInvite(guest, token, true, "Bruno");
-  await assert.rejects(teams.createInvite(guest, id), { status: 403, code: "forbidden" });
+  await assert.rejects(teams.createInvite(player(3), id), { status: 403, code: "forbidden" });
+  const guestInvite = (await teams.createInvite(guest, id)).token;
+  assert.equal((await teams.previewInvite(guestInvite)).inviter, "Bruno");
+
+  const legacyToken = "x".repeat(43);
+  const oldTeam = await store.get(directory, teamKey(id));
+  await store.create({
+    partitionKey: directory, rowKey: inviteKey(createHash("sha256").update(legacyToken).digest("hex")), team: id,
+    inviteEpoch: oldTeam.inviteEpoch, expiresAt: Date.now() + 86400000,
+  });
+  assert.equal((await teams.previewInvite(legacyToken)).inviter, "Anna");
+
   await assert.rejects(teams.teamDetails(player(3), id), { status: 403, code: "forbidden" });
   await teams.leaveTeam(owner, id);
   await teams.leaveTeam(owner, id);
   assert.equal((await teams.listTeams(guest)).teams[0].owner, true);
   await assert.rejects(teams.previewInvite(token), { status: 404, code: "invalid_invite" });
+  await assert.rejects(teams.previewInvite(legacyToken), { status: 404, code: "invalid_invite" });
+  assert.equal((await teams.previewInvite(guestInvite)).inviter, "Bruno");
   const next = await teams.createInvite(guest, id);
   assert.equal((await teams.previewInvite(next.token)).inviter, "Bruno");
   await teams.leaveTeam(guest, id);
@@ -134,4 +150,30 @@ test("only the current owner can remove a member, and a stale removal cannot rem
   await teams.removeMember(bruno, id, newMembership);
   assert.deepEqual((await teams.listTeams(carla)).teams, []);
   assert.deepEqual((await teams.teamDetails(bruno, id)).members.map(member => member.nickname), ["Bruno"]);
+});
+
+
+test("a member's invitation can be accepted and is revoked when that membership ends", async t => {
+  const teams = teamService(await fixture(t));
+  const owner = player(1), member = player(2), guest = player(3), outsider = player(4);
+  const { id } = await teams.createTeam(owner, "Amici", "Anna");
+  const { token } = await teams.createInvite(owner, id);
+  await teams.acceptInvite(member, token, true, "Bruno");
+  const memberInvite = (await teams.createInvite(member, id)).token;
+  assert.deepEqual(await teams.previewInvite(memberInvite), { id, name: "Amici", inviter: "Bruno" });
+  assert.deepEqual(await teams.acceptInvite(guest, memberInvite, true, "Carla"), { id });
+
+  const roster = await teams.listManageableMembers(owner, id);
+  const memberId = roster.members.find(entry => entry.nickname === "Bruno").membershipId;
+  await assert.rejects(teams.removeMember(member, id, memberId), { status: 403, code: "forbidden" });
+  await teams.removeMember(owner, id, memberId);
+  await assert.rejects(teams.previewInvite(memberInvite), { status: 404, code: "invalid_invite" });
+  await assert.rejects(teams.acceptInvite(outsider, memberInvite, true, "Dario"), { status: 404, code: "invalid_invite" });
+
+  await teams.acceptInvite(member, token, true);
+  await assert.rejects(teams.previewInvite(memberInvite), { status: 404, code: "invalid_invite" });
+  const next = (await teams.createInvite(member, id)).token;
+  assert.equal((await teams.previewInvite(next)).inviter, "Bruno");
+  await teams.leaveTeam(member, id);
+  await assert.rejects(teams.previewInvite(next), { status: 404, code: "invalid_invite" });
 });
