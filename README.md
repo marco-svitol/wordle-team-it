@@ -4,9 +4,30 @@
 
 ## Crediti
 
-- Par-le in squadra è un fork di **Parle**, l'adattamento italiano di **Pietro Peterlongo**. [Parle](https://pietroppeter.github.io/wordle-it/) · [Sito dell’autore](https://pietroppeter.github.io/) · [Repository di Parle](https://github.com/pietroppeter/wordle-it)
+- Par-le in squadra è un fork di **Parle**, l'adattamento italiano di **Pietro Peterlongo**. [Parle](https://pietroppeter.github.io/wordle-it/) · [Profilo GitHub dell’autore](https://github.com/pietroppeter) · [Repository di Parle](https://github.com/pietroppeter/wordle-it)
 - **Wordle** è stato creato da **Josh Wardle** e acquisito da **The New York Times** nel 2022. [Wordle](https://www.nytimes.com/games/wordle/index.html) · [Annuncio dell’acquisizione](https://www.nytimes.com/2022/01/31/business/media/new-york-times-wordle.html)
 - Le liste italiane derivano da **paroleitaliane** di napolux e da **AnagramSolver** di sigmasaur. **Parolette** ha fornito spunti per altre parole. [paroleitaliane](https://github.com/napolux/paroleitaliane) · [AnagramSolver](https://github.com/sigmasaur/AnagramSolver) · [Parolette](https://parolette.netlify.app/) · [Come è stato costruito il dizionario](dict/index.html)
+
+
+### Provenienza e licenze
+
+Il README di Parle documenta che il JavaScript dell'adattamento italiano
+deriva dal JavaScript originale di Wordle. La licenza per la redistribuzione di quel codice e degli asset
+ereditati resta da verificare. La MIT in [LICENSE](LICENSE) riguarda
+i contributi originali di Par-le in squadra.
+[README di Parle](https://github.com/pietroppeter/wordle-it#readme)
+
+- **paroleitaliane** di Francesco Napoletano è distribuito con licenza MIT.
+  Il testo originale è incluso in [LICENSE](LICENSE).
+- Il dizionario di **AnagramSolver** riunisce fonti con condizioni proprie.
+  Il README upstream cita paroleitaliane, dizionario-it di flodolo,
+  Wikizionario e un vocabolario digitale di cui omette il nome.
+  La licenza per la redistribuzione dell'intera raccolta e delle liste
+  ricavate da **Parolette** resta da verificare.
+  [Fonti del dizionario di AnagramSolver](https://github.com/sigmasaur/AnagramSolver#italian-dictionary--lista-di-parole-italiane)
+- Il font **Clear Sans Bold** è di Intel Corporation, © 2012, con licenza
+  Apache 2.0 inclusa in [LICENSE](LICENSE).
+  [Clear Sans](https://github.com/intel/clear-sans)
 
 ## Calendario e rilascio del frontend
 
