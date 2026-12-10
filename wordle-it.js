@@ -1824,7 +1824,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   .help-information .setting-content { padding-bottom: 16px; font-size: 14px; line-height: 1.5; }
   .help-information p { margin: 0 0 8px; }
   .help-information a { color: var(--color-tone-1); }
-  .help-feedback { display: flex; justify-content: space-between; gap: 12px; }
+  .help-feedback a { display: block; margin-top: 8px; }
   .archive-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
   .archive-filter select {
     min-height: 44px;
@@ -1856,14 +1856,14 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
     <details class="credits">
       <summary>Crediti</summary>
       <div class="setting-content">
-        <p>Adattamento italiano <a href="https://pietroppeter.github.io/wordle-it/" target="_blank" rel="noopener">Parle</a> di <a href="https://pietroppeter.github.io/" target="_blank" rel="noopener">Pietro Peterlongo</a>.</p>
+        <p>Adattamento italiano <a href="https://pietroppeter.github.io/wordle-it/" target="_blank" rel="noopener">Parle</a> di <a href="https://github.com/pietroppeter" target="_blank" rel="noopener">Pietro Peterlongo</a>.</p>
         <p><a href="https://www.nytimes.com/games/wordle/index.html" target="_blank" rel="noopener">Wordle</a> è stato creato da Josh Wardle ed è oggi pubblicato da The New York Times.</p>
         <p>Dizionari italiani da <a href="https://github.com/napolux/paroleitaliane" target="_blank" rel="noopener">paroleitaliane (napolux)</a> e <a href="https://github.com/sigmasaur/AnagramSolver" target="_blank" rel="noopener">AnagramSolver (sigmasaur)</a>, con spunti da <a href="https://parolette.netlify.app/" target="_blank" rel="noopener">Parolette</a>.</p>
       </div>
     </details>
     <div class="help-feedback">
       <span>Feedback</span>
-      <a href="https://github.com/marco-svitol/wordle-team-it/issues/new" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/marco-svitol/wordle-team-it/issues" target="_blank" rel="noopener">Issue su GitHub</a>
     </div>
   </div>
   `;
