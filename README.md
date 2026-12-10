@@ -32,7 +32,7 @@ In Impostazioni, la versione del frontend viene da `package.json` e la
 build corrisponde al commit pubblicato da GitHub Pages.
 
 Per configurazione, rilascio e collaudo della beta consultare il
-[runbook](docs/beta.md). Squadre richiede l'API; il gioco singolo
+[runbook](docs/beta.md). La sezione **Squadra** richiede l'API; il gioco singolo
 e la condivisione rimangono utilizzabili quando non sono disponibili.
 
 ## Backup delle statistiche personali

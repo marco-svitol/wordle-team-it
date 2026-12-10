@@ -14,7 +14,7 @@ salvate.
 2. Configurare `API_BASE_URL`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`,
    `AZURE_DEPLOY_CLIENT_ID` e `AZURE_FUNCTION_APP_NAME` nell'environment
    GitHub `beta` del repo applicativo. Eseguire **API beta**.
-3. Eseguire **Frontend Pages**. Nel browser, aprire **Squadre**, creare
+3. Eseguire **Frontend Pages**. Nel browser, aprire **Squadra**, creare
    una squadra e copiare il link. Aprire il link in un secondo profilo,
    accettarlo, completare una partita e verificare la classifica.
    `GET /api/health` controlla solo la Function.
