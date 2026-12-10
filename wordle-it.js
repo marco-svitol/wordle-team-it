@@ -923,6 +923,21 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   }
   #statistics-feedback:not(:empty) { margin-top: 8px; }
 
+  .archive-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .archive-filter select {
+    min-height: 44px;
+    max-width: 100%;
+    padding: 6px 10px;
+    font: inherit;
+    color: inherit;
+    background: var(--color-background);
+    border: 1px solid var(--color-tone-4);
+    border-radius: 4px;
+  }
+  .archive-words { padding: 0; margin: 8px 0 0; list-style: none; }
+  .archive-words li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; }
+  .archive-words li + li { border-top: 1px solid var(--color-tone-5); }
+
   @media only screen and (min-device-width : 320px) and (max-device-width : 480px) {
     .setting, .setting-disclosure summary {
       padding: 16px;
@@ -995,12 +1010,65 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
         </div>
       </div>
     </section>
+    <details class="setting-disclosure word-archive">
+      <summary>Archivio delle parole</summary>
+      <div class="setting-content">
+        <p>Consulta le soluzioni delle partite precedenti.</p>
+        <div class="archive-filter">
+          <label for="archive-month">Mese</label>
+          <select id="archive-month"></select>
+        </div>
+        <ul class="archive-words" aria-label="Parole del mese"></ul>
+      </div>
+    </details>
   </div>
   <div id="footnote">
     <div id="puzzle-number"></div>
     <div id="build-info"></div>
   </div>
   `;
+  function setupWordArchive(root, game) {
+      var archive = root.querySelector(".word-archive");
+      var select = root.getElementById("archive-month");
+      var list = archive.querySelector(".archive-words");
+      var monthFormat = new Intl.DateTimeFormat("it-IT", { month: "long", year: "numeric", timeZone: "UTC" });
+      var dayFormat = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", timeZone: "UTC" });
+      var solutions = window.DailySolutions;
+      var lastDate;
+
+      function render() {
+          var today = window.PuzzleCalendar.puzzleId(Date.now());
+          if (today !== lastDate) {
+              var selected = select.value;
+              var months = solutions.archiveMonths(today);
+              select.replaceChildren(...months.map(function(month) {
+                  return new Option(monthFormat.format(new Date(month + "-01T00:00:00Z")), month);
+              }));
+              if (months.includes(selected)) select.value = selected;
+              select.disabled = !months.length;
+              lastDate = today;
+          }
+
+          var unfinished = game.gameStatus === Qa ? game.puzzleId : null;
+          var words = solutions.archiveWords(select.value, today, Aa, unfinished);
+          list.replaceChildren(...words.map(function(entry) {
+              var row = document.createElement("li");
+              var date = document.createElement("time");
+              date.dateTime = entry.puzzleId;
+              date.textContent = dayFormat.format(new Date(entry.puzzleId + "T00:00:00Z"));
+              var word = document.createElement(entry.word ? "strong" : "span");
+              word.textContent = entry.word ?? "Partita in corso";
+              row.append(date, word);
+              return row;
+          }));
+      }
+
+      archive.addEventListener("toggle", function() {
+          if (archive.open) render();
+      });
+      select.addEventListener("change", render);
+  }
+
   var _a = function(e) {
       n(t, e);
       var a = h(t);
@@ -1033,6 +1101,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                       }
                   })), a.render()
               })), this.render();
+              setupWordArchive(this.shadowRoot, this.gameApp);
               var stats = window.PersonalStatistics;
               var input = this.shadowRoot.getElementById("statistics-file");
               var feedback = this.shadowRoot.getElementById("statistics-feedback");
