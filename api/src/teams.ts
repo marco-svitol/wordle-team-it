@@ -76,8 +76,11 @@ export function teamService(store: Store) {
     if (!invite || Number(invite.expiresAt) <= Date.now()) throw new TeamError(404, "invalid_invite");
     const id = String(invite.team);
     const team = await store.get(directory, teamKey(id));
-    if (!team?.active || team.inviteEpoch !== invite.inviteEpoch) throw new TeamError(404, "invalid_invite");
-    return { id, team };
+    const legacy = invite.inviter === undefined;
+    if (!team?.active || (legacy && team.inviteEpoch !== invite.inviteEpoch)) throw new TeamError(404, "invalid_invite");
+    const sender = await store.get(directory, profileKey(String(legacy ? team.owner : invite.inviter)));
+    if (sender?.team !== id || (!legacy && sender.membership !== invite.inviterMembership)) throw new TeamError(404, "invalid_invite");
+    return { id, team, sender };
   }
 
   return {
@@ -112,10 +115,12 @@ export function teamService(store: Store) {
     async createInvite(player: Player, value: string) {
       const id = teamId(value), key = player.id.toString("hex"), token = randomBytes(32).toString("base64url");
       return changeMembership(async () => {
-        const team = await store.get(directory, teamKey(id));
-        if (!team?.active || team.owner !== key) throw new TeamError(403, "forbidden");
+        const [team, profile] = await Promise.all([
+          store.get(directory, teamKey(id)), store.get(directory, profileKey(key)),
+        ]);
+        if (!team?.active || profile?.team !== id || !profile.membership) throw new TeamError(403, "forbidden");
         const row = { partitionKey: directory, rowKey: tokenKey(token), team: id,
-          inviteEpoch: team.inviteEpoch, expiresAt: Date.now() + 7 * 86400000 };
+          inviter: key, inviterMembership: profile.membership, expiresAt: Date.now() + 7 * 86400000 };
         const existing = await store.get(directory, row.rowKey);
         if (!existing) await store.commit([update(team, { active: true }), ["create", row]]);
         return { token };
@@ -123,10 +128,8 @@ export function teamService(store: Store) {
     },
 
     async previewInvite(value: unknown) {
-      const { id, team } = await invitation(tokenKey(value));
-      const owner = await store.get(directory, profileKey(String(team.owner)));
-      if (owner?.team !== id) throw new TeamError(404, "invalid_invite");
-      return { id, name: team.name, inviter: owner.nickname };
+      const { id, team, sender } = await invitation(tokenKey(value));
+      return { id, name: team.name, inviter: sender.nickname };
     },
 
     async acceptInvite(player: Player, value: unknown, confirmed: unknown, nickname: unknown) {

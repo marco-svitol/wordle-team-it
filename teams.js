@@ -307,13 +307,12 @@
     var actions = document.createElement("div");
     actions.className = "actions";
     section.appendChild(actions);
-    if (team.owner) actions.appendChild(inviteActions(team));
+    actions.appendChild(inviteActions(team));
     var leave = document.createElement("button");
     leave.className = "leave-team";
     leave.textContent = "Lascia la squadra";
     leave.onclick = async function () {
-      var notice = "Vuoi lasciare la squadra «" + team.name + "»?";
-      if (team.owner) notice += " Gli inviti già creati verranno revocati.";
+      var notice = "Vuoi lasciare la squadra «" + team.name + "»? Gli inviti che hai creato verranno revocati.";
       if (!window.confirm(notice)) return;
       leave.disabled = true;
       try {
