@@ -60,6 +60,12 @@ export function teamService(store: Store) {
     return store.list(directory, prefix, prefix.slice(0, -1) + ".");
   }
 
+  function manageableMembers(members: Row[], owner: string) {
+    return members.filter(member => member.player !== owner)
+      .map(member => ({ membershipId: member.membership, nickname: member.nickname }))
+      .sort((a, b) => String(a.nickname).localeCompare(String(b.nickname)));
+  }
+
   async function detachMember(team: Row, profile: Row, member: Row, fields = { active: true }) {
     // The team and profile ETags guard the roster deletion in the same batch.
     await store.commit([update(team, fields), update(profile, { team: "", membership: "" }), ["delete", member]]);
@@ -168,6 +174,18 @@ export function teamService(store: Store) {
       });
     },
 
+    async listManageableMembers(player: Player, value: string) {
+      const id = teamId(value), key = player.id.toString("hex");
+      const team = await store.get(directory, teamKey(id));
+      if (!team?.active || team.owner !== key) throw new TeamError(403, "forbidden");
+
+      const members = [];
+      for await (const member of roster(id)) members.push(member);
+      const current = await store.get(directory, teamKey(id));
+      if (!current?.active || current.owner !== key) throw new TeamError(403, "forbidden");
+      return { members: manageableMembers(members, key) };
+    },
+
     async removeMember(player: Player, value: string, membership: string) {
       const id = teamId(value), key = player.id.toString("hex");
       if (!uuid.test(membership)) throw new TeamError(400, "invalid_member");
@@ -240,11 +258,10 @@ export function teamService(store: Store) {
           return { ...row, points, rank: position };
         });
       }
-      const manageableMembers = team.owner === key ? members
-        .filter(member => member.player !== key)
-        .map(member => ({ membershipId: member.membership, nickname: member.nickname }))
-        .sort((a, b) => String(a.nickname).localeCompare(String(b.nickname))) : undefined;
-      return { team: { id, name: team.name }, today, puzzleId, reveal, members: rank("weekly"), allTimeMembers: rank("allTime"), manageableMembers };
+      return {
+        team: { id, name: team.name }, today, puzzleId, reveal, members: rank("weekly"), allTimeMembers: rank("allTime"),
+        manageableMembers: team.owner === key ? manageableMembers(members, key) : undefined,
+      };
     },
   };
 }
@@ -259,6 +276,9 @@ export async function acceptInvite(...args: Parameters<ReturnType<typeof teamSer
   return teamService(activeStore()).acceptInvite(...args);
 }
 export async function leaveTeam(player: Player, id: string) { return teamService(activeStore()).leaveTeam(player, id); }
+export async function listManageableMembers(player: Player, id: string) {
+  return teamService(activeStore()).listManageableMembers(player, id);
+}
 export async function removeMember(player: Player, id: string, membershipId: string) {
   return teamService(activeStore()).removeMember(player, id, membershipId);
 }

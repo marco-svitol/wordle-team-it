@@ -106,6 +106,9 @@ test("only the current owner can remove a member, and a stale removal cannot rem
   await teams.acceptInvite(carla, token, true, "Carla");
   const before = await teams.teamDetails(anna, id);
   const carlaMembership = before.manageableMembers.find(member => member.nickname === "Carla").membershipId;
+  assert.deepEqual((await teams.listManageableMembers(anna, id)).members, before.manageableMembers);
+  await assert.rejects(teams.listManageableMembers(bruno, id), { status: 403, code: "forbidden" });
+
   assert.equal((await teams.teamDetails(bruno, id)).manageableMembers, undefined);
   await assert.rejects(teams.removeMember(bruno, id, carlaMembership), { status: 403, code: "forbidden" });
   await assert.rejects(teams.removeMember(player(4), id, carlaMembership), { status: 403, code: "forbidden" });
@@ -122,6 +125,9 @@ test("only the current owner can remove a member, and a stale removal cannot rem
   assert.equal((await teams.listTeams(bruno)).teams[0].owner, true);
   const after = await teams.teamDetails(bruno, id);
   assert.equal(after.manageableMembers.length, 1);
+  assert.deepEqual((await teams.listManageableMembers(bruno, id)).members, after.manageableMembers);
+  await assert.rejects(teams.listManageableMembers(anna, id), { status: 403, code: "forbidden" });
+
   const newMembership = after.manageableMembers[0].membershipId;
   assert.notEqual(newMembership, carlaMembership);
   await assert.rejects(teams.removeMember(anna, id, newMembership), { status: 403, code: "forbidden" });

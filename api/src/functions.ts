@@ -2,7 +2,7 @@ import { app, type HttpRequest, type HttpResponseInit } from "@azure/functions";
 import { authenticate, AuthenticationError, type Player } from "./auth";
 import { storageUnavailable } from "./table-store";
 import { saveResult, validResult } from "./results";
-import { acceptInvite, createInvite, createTeam, leaveTeam, listTeams, previewInvite, removeMember, teamDetails, TeamError } from "./teams";
+import { acceptInvite, createInvite, createTeam, leaveTeam, listManageableMembers, listTeams, previewInvite, removeMember, teamDetails, TeamError } from "./teams";
 
 type TeamAction = (player: Player, request: HttpRequest) => Promise<unknown>;
 function apiHandler(action: (request: HttpRequest) => Promise<unknown>) {
@@ -77,6 +77,10 @@ app.http("team", {
 app.http("leaveTeam", {
   methods: ["DELETE"], authLevel: "anonymous", route: "teams/{id}/membership",
   handler: teamHandler(async (player, request) => leaveTeam(player, request.params.id)),
+});
+app.http("listManageableMembers", {
+  methods: ["GET"], authLevel: "anonymous", route: "teams/{id}/members",
+  handler: teamHandler(async (player, request) => listManageableMembers(player, request.params.id)),
 });
 app.http("removeMember", {
   methods: ["DELETE"], authLevel: "anonymous", route: "teams/{id}/members/{membershipId}",

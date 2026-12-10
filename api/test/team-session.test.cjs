@@ -18,7 +18,7 @@ function element() {
   return {
     isConnected: true, style: {}, elements: { name: {}, nickname: {} }, children,
     append() {}, appendChild(child) { children.push(child); }, prepend() {},
-    replaceChildren(...nodes) { children.splice(0, children.length, ...nodes); }, setAttribute() {}, reset() {},
+    replaceChildren(...nodes) { children.splice(0, children.length, ...nodes); }, setAttribute() {}, reset() {}, remove() {},
     querySelector(selector) {
       if (!elements.has(selector)) elements.set(selector, element());
       return elements.get(selector);
@@ -83,7 +83,7 @@ async function start({ href = "https://game.example/", saved = new Map(), sessio
     },
   });
   await setImmediate();
-  return { button, panel: dialog.querySelector("main"), stats, requests, saved, get visibleUrl() { return visibleUrl; } };
+  return { button, dialog, panel: dialog.querySelector("main"), stats, openStats: () => game.showStatsModal(), requests, saved, get visibleUrl() { return visibleUrl; } };
 }
 
 test("creating a team asks for a nickname once and subsequent tabs reuse the device key", async () => {
@@ -119,10 +119,12 @@ test("an invite can be previewed anonymously and joins only after explicit submi
 test("the current team opens directly, and a different invite waits until the player leaves", async () => {
   const saved = new Map([[deviceStorageKey, "b".repeat(43)]]);
   const result = await start({ href: "https://game.example/#invite=" + invite, saved });
-  const { panel, requests, stats } = result;
-  const activeTeam = panel.querySelector(".details").children[0];
-  assert.equal(stats.teamName, "Amici");
-  assert.ok(requests.some(request => request.path === "/teams/team" && request.method === "GET"));
+  const { panel, dialog, requests, stats } = result;
+  const activeTeam = panel.querySelector(".my-teams").children[0];
+  assert.equal(dialog.querySelector("#teams-title").textContent, "Amici");
+  assert.equal(dialog.open, true);
+  assert.equal(requests.some(request => request.path === "/teams/team"), false);
+  assert.equal(stats.teamName, undefined);
   assert.equal(panel.querySelector(".create-section").hidden, true);
   assert.equal(panel.querySelector(".invite-blocked").hidden, false);
   const form = panel.querySelector("#accept-invite");
@@ -137,7 +139,13 @@ test("the current team opens directly, and a different invite waits until the pl
   assert.equal(accept.disabled, false);
   form.elements.nickname.value = "Bruno";
   await form.onsubmit({ preventDefault() {} });
+  assert.equal(dialog.querySelector("#teams-title").textContent, "Famiglia");
+  assert.equal(dialog.open, true);
+  dialog.close();
+  result.openStats();
+  await setImmediate();
   assert.equal(stats.teamName, "Famiglia");
+  assert.ok(requests.some(request => request.path === "/teams/other" && request.method === "GET"));
 });
 
 test("declining an invitation never creates a key or issues a join request", async () => {

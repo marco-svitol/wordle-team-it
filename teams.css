@@ -1,14 +1,15 @@
 .team-dialog { border: 0; padding: 0; width: min(94vw, 600px); max-height: 90vh; color: var(--color-tone-1); background: var(--color-background); box-shadow: 0 8px 36px #0005; }
 .team-dialog::backdrop { background: #0009; }
 .team-dialog *, .team-panel * { box-sizing: border-box; }
-.team-dialog header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--color-tone-4); }
-.team-dialog h2 { margin: 0; font-size: 19px; }
+.team-dialog header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--color-tone-4); }
+.team-dialog h2 { margin: 0; font-size: 19px; overflow-wrap: anywhere; min-width: 0; }
 .team-panel h3 { font-size: 16px; margin: 22px 0 10px; }
 .team-dialog main { padding: 0 20px 24px; }
 .team-panel { width: 100%; margin-bottom: 12px; }
 .team-dialog .close, .team-panel button, .team-panel input { font: inherit; }
 .team-panel button { border: 0; background: var(--darkendGreen); color: white; padding: 9px 12px; cursor: pointer; border-radius: 3px; }
 .team-panel button.secondary { background: var(--color-tone-5); color: var(--color-tone-1); }
+.team-panel button.leave-team { min-height: 44px; background: #ad481a; color: #fff; }
 .team-panel button:disabled { opacity: .6; cursor: default; }
 .team-dialog .close { border: 0; cursor: pointer; color: inherit; background: var(--color-tone-5); font-size: 24px; line-height: 1; padding: 3px 8px; }
 .team-panel form { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
