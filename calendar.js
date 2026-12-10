@@ -23,6 +23,10 @@
     return (Date.UTC(parts[0], parts[1] - 1, parts[2]) - epoch) / dayMs;
   }
 
+  function idAt(index) {
+    return new Date(epoch + index * dayMs).toISOString().slice(0, 10);
+  }
+
   function nextMidnight(instant) {
     var start = new Date(instant).getTime();
     var today = puzzleId(start);
@@ -35,5 +39,5 @@
     return high;
   }
 
-  return { puzzleId: puzzleId, index: index, nextMidnight: nextMidnight };
+  return { puzzleId: puzzleId, index: index, idAt: idAt, nextMidnight: nextMidnight };
 });

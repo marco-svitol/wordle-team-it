@@ -879,10 +879,6 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
     padding: 16px 0;
   }
 
-  a, a:visited {
-    color: var(--color-tone-2);
-  }
-
   .title {
     font-size: 18px;
   }
@@ -907,7 +903,6 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   .setting-content { padding-bottom: 16px; font-size: 14px; line-height: 1.5; }
   .setting-content p { margin: 0 0 8px; }
   .setting-content p:last-child { margin-bottom: 0; }
-  .setting-content a { color: var(--color-tone-1); }
   .stats-profile-option { margin: 8px 0 12px; }
   .stats-profile-option p { font-size: 13px; margin: 4px 0 0; }
   .stats-backup-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; }
@@ -977,24 +972,6 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
         <p id="statistics-feedback" role="status"></p>
       </div>
     </details>
-    <details class="setting-disclosure credits">
-      <summary>Crediti</summary>
-      <div class="setting-content">
-        <p>Adattamento italiano <a href="https://pietroppeter.github.io/wordle-it/" target="_blank" rel="noopener">Parle</a> di <a href="https://pietroppeter.github.io/" target="_blank" rel="noopener">Pietro Peterlongo</a>.</p>
-        <p><a href="https://www.nytimes.com/games/wordle/index.html" target="_blank" rel="noopener">Wordle</a> è stato creato da Josh Wardle ed è oggi pubblicato da The New York Times.</p>
-        <p>Dizionari italiani da <a href="https://github.com/napolux/paroleitaliane" target="_blank" rel="noopener">paroleitaliane (napolux)</a> e <a href="https://github.com/sigmasaur/AnagramSolver" target="_blank" rel="noopener">AnagramSolver (sigmasaur)</a>, con spunti da <a href="https://parolette.netlify.app/" target="_blank" rel="noopener">Parolette</a>.</p>
-      </div>
-    </details>
-    <section>
-      <div class="setting">
-        <div class="text">
-          <div class="title">Feedback</div>
-        </div>
-        <div class="control">
-          <a href="https://github.com/marco-svitol/wordle-team-it/issues/new" target="_blank" rel="noopener" title="github.com/marco-svitol/wordle-team-it">GitHub</a>
-        </div>
-      </div>
-    </section>
   </div>
   <div id="footnote">
     <div id="puzzle-number"></div>
@@ -1184,7 +1161,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
       return a
   }
   var Ka = document.createElement("template");
-  Ka.innerHTML = "\n  <style>\n  .toaster {\n    position: absolute;\n    top: 10%;\n    left: 50%;\n    transform: translate(-50%, 0);\n    pointer-events: none;\n    width: fit-content;\n  }\n  #game-toaster {\n    z-index: ".concat(1e3, ";\n  }\n  #system-toaster {\n    z-index: ").concat(4e3, ';\n  }\n\n  #game {\n    width: 100%;\n    max-width: var(--game-max-width);\n    margin: 0 auto;\n    height: 100%;\n    display: flex;\n    flex-direction: column;\n  }\n  header {\n    display: flex;\n    justify-content: space-between;\n    align-items: center;\n    height: var(--header-height);\n    color: var(--color-tone-1);\n    border-bottom: 1px solid var(--color-tone-4);\n  }\n  header .title {\n    font-weight: 700;\n    font-size: clamp(17px, 5vw, 25px);\n    line-height: 1.05;\n    margin: 0 6px;\n    text-align: center;\n  }\n\n  #board-container {\n    display: flex;\n    justify-content: center;\n    align-items: center;\n    flex-grow: 1;\n    overflow: hidden;\n  }\n  #board {\n    display: grid;\n    grid-template-rows: repeat(6, 1fr);\n    grid-gap: 5px;\n    padding:10px;\n    box-sizing: border-box;\n  }\n  button.icon {\n    background: none;\n    border: none;\n    cursor: pointer;\n  }\n  #debug-tools {\n    position: absolute;\n    bottom: 0;\n  }\n\n  </style>\n  <game-theme-manager>\n    <div id="game">\n      <header>\n        <div class="menu">\n          <button id="help" class="icon">\n            <game-icon icon="help"></game-icon>\n          </button>\n        </div>\n        <div class="title">\n         Par-le in squadra\n        </div>\n        <div class="menu">\n          <button id="settings" class="icon">\n            <game-icon icon="settings"></game-icon>\n          </button>\n        </div>\n      </header>\n        <div id="board-container">\n          <div id="board"></div>\n        </div>\n        <game-keyboard></game-keyboard>\n        <game-modal></game-modal>\n        <game-page></game-page>\n        <div class="toaster" id="game-toaster"></div>\n        <div class="toaster" id="system-toaster"></div>\n    </div>\n  </game-theme-manager>\n  <div id="debug-tools"></div>\n');
+  Ka.innerHTML = "\n  <style>\n  .toaster {\n    position: absolute;\n    top: 10%;\n    left: 50%;\n    transform: translate(-50%, 0);\n    pointer-events: none;\n    width: fit-content;\n  }\n  #game-toaster {\n    z-index: ".concat(1e3, ";\n  }\n  #system-toaster {\n    z-index: ").concat(4e3, ';\n  }\n\n  #game {\n    width: 100%;\n    max-width: var(--game-max-width);\n    margin: 0 auto;\n    height: 100%;\n    display: flex;\n    flex-direction: column;\n  }\n  header {\n    display: flex;\n    justify-content: space-between;\n    align-items: center;\n    height: var(--header-height);\n    color: var(--color-tone-1);\n    border-bottom: 1px solid var(--color-tone-4);\n  }\n  header .title {\n    font-weight: 700;\n    font-size: clamp(17px, 5vw, 25px);\n    line-height: 1.05;\n    margin: 0 6px;\n    text-align: center;\n  }\n\n  #board-container {\n    display: flex;\n    justify-content: center;\n    align-items: center;\n    flex-grow: 1;\n    overflow: hidden;\n  }\n  #board {\n    display: grid;\n    grid-template-rows: repeat(6, 1fr);\n    grid-gap: 5px;\n    padding:10px;\n    box-sizing: border-box;\n  }\n  button.icon {\n    background: none;\n    border: none;\n    cursor: pointer;\n  }\n  #debug-tools {\n    position: absolute;\n    bottom: 0;\n  }\n\n  </style>\n  <game-theme-manager>\n    <div id="game">\n      <header>\n        <div class="menu">\n          <button id="help" class="icon" aria-label="Come giocare">\n            <game-icon icon="help"></game-icon>\n          </button>\n        </div>\n        <div class="title">\n         Par-le in squadra\n        </div>\n        <div class="menu">\n          <button id="settings" class="icon">\n            <game-icon icon="settings"></game-icon>\n          </button>\n        </div>\n      </header>\n        <div id="board-container">\n          <div id="board"></div>\n        </div>\n        <game-keyboard></game-keyboard>\n        <game-modal></game-modal>\n        <game-page></game-page>\n        <div class="toaster" id="game-toaster"></div>\n        <div class="toaster" id="system-toaster"></div>\n    </div>\n  </game-theme-manager>\n  <div id="debug-tools"></div>\n');
   var Va = document.createElement("template");
   Va.innerHTML = '\n<button id="reveal">reveal</button>\n<button id="shake">shake</button>\n<button id="bounce">bounce</button>\n<button id="toast">toast</button>\n<button id="modal">modal</button>\n';
   Ka.content.querySelector("#help").insertAdjacentHTML("afterend",
@@ -1458,6 +1435,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                           t = document.createTextNode("Come giocare");
                       s.appendChild(t);
                       var o = document.createElement("game-help");
+                      o.gameApp = e;
                       o.setAttribute("page", ""), o.setAttribute("slot", "content"), s.appendChild(o), s.setAttribute("open", "")
                   })), window.addEventListener("resize", this.sizeBoard.bind(this))
               }
@@ -1642,7 +1620,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
 
   customElements.define("game-keyboard", ds);
   var cs = document.createElement("template");
-  cs.innerHTML = '\n  <style>\n    .container {\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      justify-content: center;\n      padding: 16px 0; \n    }\n    h1 {\n      font-weight: 700;\n      font-size: 16px;\n      letter-spacing: 0.5px;\n      text-transform: uppercase;\n      text-align: center;\n      margin-bottom: 10px;\n    }\n  \n    #statistics {\n      display: flex;\n      margin-bottom: \n    }\n\n    .statistic-container {\n      flex: 1;\n    }\n\n    .statistic-container .statistic {\n      font-size: 36px;\n      font-weight: 400;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      text-align: center;\n      letter-spacing: 0.05em;\n      font-variant-numeric: proportional-nums;\n    }\n\n    .statistic.timer {\n      font-variant-numeric: initial;\n    }\n\n    .statistic-container .label {\n      font-size: 12px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      text-align: center;\n    }\n\n    #guess-distribution {\n      width: 80%;\n    }\n\n    .graph-container {\n      width: 100%;\n      height: 20px;\n      display: flex;\n      align-items: center;\n      padding-bottom: 4px;\n      font-size: 14px;\n      line-height: 20px;\n    }\n\n    .graph-container .graph {\n      width: 100%;\n      height: 100%;\n      padding-left: 4px;\n    }\n\n    .graph-container .graph .graph-bar {\n      height: 100%;\n      /* Assume no wins */\n      width: 0%;\n      position: relative;\n      background-color: var(--color-absent);\n      display: flex;\n      justify-content: center;\n    }\n\n    .graph-container .graph .graph-bar.highlight {\n      background-color: var(--color-correct);\n    }\n\n    .graph-container .graph .graph-bar.align-right {\n      justify-content: flex-end;\n      padding-right: 8px;\n    }\n\n    .graph-container .graph .num-guesses {\n      font-weight: bold;\n      color: var(--tile-text-color);\n    }\n\n    #statistics,\n    #guess-distribution {\n      padding-bottom: 10px;\n    }\n\n    .footer {\n      display: flex;\n      width: 100%;\n    }\n\n    .countdown {\n      border-right: 1px solid var(--color-tone-1);\n      padding-right: 12px;\n      width: 50%;\n    }\n\n    .share {\n      display: flex;\n      flex-wrap: wrap;\n      justify-content: center;\n      align-items: center;\n      gap: 4px 8px;\n      padding-left: 12px;\n      width: 50%;\n      min-width: 0;\n    }\n\n    .share button {\n      background-color: var(--key-bg-correct);\n      color: var(--key-evaluated-text-color);\n      font: inherit;\n      font-weight: bold;\n      border-radius: 4px;\n      cursor: pointer;\n      border: none;\n      min-height: 44px;\n      padding: 6px 10px;\n    }\n\n    #share-button:not([hidden]) + #copy-result {\n      background: transparent;\n      color: inherit;\n      text-decoration: underline;\n    }\n\n    .share-feedback, .manual-result {\n      width: 100%;\n      box-sizing: border-box;\n    }\n\n    .share-feedback { font-size: 13px; margin: 8px 0 0; }\n    .share-feedback:empty { margin: 0; }\n    .manual-result { margin-top: 8px; padding: 8px; font: inherit; resize: vertical; }\n  </style>\n\n  <div class="container">\n    <h1 id="stats-title">Statistiche</h1>\n    <p id="team-membership" role="status">Non fai parte di una squadra.</p>\n    <div id="statistics"></div>\n    <h1>Distribuzione dei tentativi</h1>\n    <div id="guess-distribution"></div>\n    <div class="footer">\n      <div class="countdown">\n        <h1>Prossima parola</h1>\n        <div id="timer">\n          <div class="statistic-container">\n            <div class="statistic timer">\n              <countdown-timer></countdown-timer>\n            </div>\n          </div>\n        </div>\n      </div>\n      <div class="share">\n        <button id="share-button" type="button" hidden>Condividi</button>\n        <button id="copy-result" type="button">Copia risultato</button>\n      </div>\n    </div>\n    <p class="share-feedback" role="status"></p>\n    <textarea class="manual-result" aria-label="Risultato da copiare" rows="4" readonly hidden></textarea>\n  </div>\n';
+  cs.innerHTML = '\n  <style>\n    .container {\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      justify-content: center;\n      padding: 16px 0; \n    }\n    h1, h2 {\n      font-weight: 700;\n      font-size: 16px;\n      letter-spacing: 0.5px;\n      text-transform: uppercase;\n      text-align: center;\n      margin-bottom: 10px;\n    }\n  \n    #statistics {\n      display: flex;\n      margin-bottom: \n    }\n\n    .statistic-container {\n      flex: 1;\n    }\n\n    .statistic-container .statistic {\n      font-size: 36px;\n      font-weight: 400;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      text-align: center;\n      letter-spacing: 0.05em;\n      font-variant-numeric: proportional-nums;\n    }\n\n    .statistic.timer {\n      font-variant-numeric: initial;\n    }\n\n    .statistic-container .label {\n      font-size: 12px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      text-align: center;\n    }\n\n    #guess-distribution {\n      width: 80%;\n    }\n\n    .graph-container {\n      width: 100%;\n      height: 20px;\n      display: flex;\n      align-items: center;\n      padding-bottom: 4px;\n      font-size: 14px;\n      line-height: 20px;\n    }\n\n    .graph-container .graph {\n      width: 100%;\n      height: 100%;\n      padding-left: 4px;\n    }\n\n    .graph-container .graph .graph-bar {\n      height: 100%;\n      /* Assume no wins */\n      width: 0%;\n      position: relative;\n      background-color: var(--color-absent);\n      display: flex;\n      justify-content: center;\n    }\n\n    .graph-container .graph .graph-bar.highlight {\n      background-color: var(--color-correct);\n    }\n\n    .graph-container .graph .graph-bar.align-right {\n      justify-content: flex-end;\n      padding-right: 8px;\n    }\n\n    .graph-container .graph .num-guesses {\n      font-weight: bold;\n      color: var(--tile-text-color);\n    }\n\n    #statistics,\n    #guess-distribution {\n      padding-bottom: 10px;\n    }\n\n    .footer {\n      display: flex;\n      width: 100%;\n    }\n\n    .countdown {\n      border-right: 1px solid var(--color-tone-1);\n      padding-right: 12px;\n      width: 50%;\n    }\n\n    .share {\n      display: flex;\n      flex-wrap: wrap;\n      justify-content: center;\n      align-items: center;\n      gap: 4px 8px;\n      padding-left: 12px;\n      width: 50%;\n      min-width: 0;\n    }\n\n    .share button {\n      background-color: var(--key-bg-correct);\n      color: var(--key-evaluated-text-color);\n      font: inherit;\n      font-weight: bold;\n      border-radius: 4px;\n      cursor: pointer;\n      border: none;\n      min-height: 44px;\n      padding: 6px 10px;\n    }\n\n    #share-button:not([hidden]) + #copy-result {\n      background: transparent;\n      color: inherit;\n      text-decoration: underline;\n    }\n\n    .share-feedback, .manual-result {\n      width: 100%;\n      box-sizing: border-box;\n    }\n\n    .share-feedback { font-size: 13px; margin: 8px 0 0; }\n    .share-feedback:empty { margin: 0; }\n    .manual-result { margin-top: 8px; padding: 8px; font: inherit; resize: vertical; }\n  </style>\n\n  <div class="container">\n    <h1 id="stats-title">Statistiche</h1>\n    <p id="team-membership" role="status">Non fai parte di una squadra.</p>\n    <details class="personal-statistics" open>\n      <summary hidden>Statistiche personali</summary>\n      <div id="statistics"></div>\n      <h2>Distribuzione dei tentativi</h2>\n      <div id="guess-distribution"></div>\n    </details>\n    <div class="footer">\n      <div class="countdown">\n        <h2>Prossima parola</h2>\n        <div id="timer">\n          <div class="statistic-container">\n            <div class="statistic timer">\n              <countdown-timer></countdown-timer>\n            </div>\n          </div>\n        </div>\n      </div>\n      <div class="share">\n        <button id="share-button" type="button" hidden>Condividi</button>\n        <button id="copy-result" type="button">Copia risultato</button>\n      </div>\n    </div>\n    <p class="share-feedback" role="status"></p>\n    <textarea class="manual-result" aria-label="Risultato da copiare" rows="4" readonly hidden></textarea>\n  </div>\n';
   cs.content.querySelector("style").textContent += `
     .next-puzzle {
       margin: 0 0 12px;
@@ -1658,12 +1636,15 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
     }
     #stats-title { max-width: calc(100% - 48px); overflow-wrap: anywhere; }
     #team-membership { text-align: center; margin: 0 0 12px; }
+    .personal-statistics { width: 100%; }
+    .personal-statistics summary { cursor: pointer; padding: 8px 0; }
     #statistics { width: 100%; }
+    #guess-distribution { margin: 0 auto; }
     :host(:not([completed])) .share { display: none; }
     :host(:not([completed])) .countdown { width: auto; border: 0; }
     :host([team-summary]) .footer { margin-top: 12px; align-items: center; justify-content: space-between; gap: 12px; }
     :host([team-summary]) .countdown, :host([team-summary]) .share { width: auto; padding: 0; border: 0; }
-    :host([team-summary]) .countdown h1 { font-size: 12px; text-align: left; }
+    :host([team-summary]) .countdown h2 { font-size: 12px; text-align: left; }
     :host([team-summary]) .statistic.timer { font-size: 18px; }
     :host([team-summary]) .share { justify-content: flex-end; }
     :host([team-summary]) .share button { padding: 6px; color: inherit; background: transparent; font-size: 13px; font-weight: 400; text-decoration: underline; }
@@ -1671,7 +1652,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   `;
   cs.content.querySelector(".container").insertAdjacentHTML("beforeend",
       '<a class="report-word" target="_blank" rel="noopener" hidden>Segnala questa parola</a>');
-  cs.content.querySelector("#stats-title").insertAdjacentHTML("afterend",
+  cs.content.querySelector("#team-membership").insertAdjacentHTML("afterend",
       '<button class="next-puzzle" type="button" hidden>Gioca la parola di oggi</button>');
   var ps = document.createElement("template");
   ps.innerHTML = '\n  <div class="statistic-container">\n    <div class="statistic"></div>\n    <div class="label"></div>\n  </div>\n';
@@ -1769,12 +1750,19 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
               }
           }, {
               key: "showTeamResults",
-              value: function(panel, teamName) {
+              value: function(panel, teamName, owner) {
                   var root = this.shadowRoot;
                   var membership = root.getElementById("team-membership");
-                  root.getElementById("stats-title").textContent = teamName ? "Statistiche · " + teamName : "Statistiche";
-                  membership.textContent = teamName ? "Fai parte della squadra «" + teamName + "»." : "Non fai parte di una squadra.";
-                  this.toggleAttribute("team-summary", Boolean(teamName));
+                  var teamMode = Boolean(teamName);
+                  var personal = root.querySelector(".personal-statistics");
+                  if (this.hasAttribute("team-summary") !== teamMode) {
+                      personal.querySelector("summary").hidden = !teamMode;
+                      personal.open = !teamMode;
+                  }
+                  membership.textContent = teamMode
+                      ? "Fai parte della squadra «" + teamName + "»" + (owner ? " (amministratore)" : "") + "."
+                      : "Non fai parte di una squadra.";
+                  this.toggleAttribute("team-summary", teamMode);
                   if (!panel) return;
                   if (!root.querySelector("link[data-team-css]")) {
                       var stylesheet = document.createElement("link");
@@ -1783,7 +1771,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                       stylesheet.dataset.teamCss = "";
                       root.prepend(stylesheet);
                   }
-                  if (panel.parentNode !== membership.parentNode) membership.after(panel);
+                  if (panel.parentNode !== membership.parentNode) root.querySelector(".next-puzzle").after(panel);
               }
           }]), t
       }(c(HTMLElement));
@@ -1825,7 +1813,103 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   }(c(HTMLElement));
   customElements.define("game-switch", bs);
   var fs = document.createElement("template");
-  fs.innerHTML = '\n  <style>\n  .instructions {\n    font-size: 14px;\n    color: var(--color-tone-1)\n  }\n\n  .examples {\n    border-bottom: 1px solid var(--color-tone-4);\n    border-top: 1px solid var(--color-tone-4);\n  }\n\n  .example {\n    margin-top: 24px;\n    margin-bottom: 24px;\n  }\n\n  game-tile {\n    width: 40px;\n    height: 40px;\n  }\n\n  :host([page]) section {\n    padding: 16px;\n    padding-top: 0px;\n  }\n\n  </style>\n  <section>\n    <div class="instructions">\n      <p>Indovina una <strong>parola italiana</strong> di 5 lettere in 6 tentativi.</p>\n      <p>Con <strong>Squadre</strong> puoi confrontare i risultati con amici e familiari.</p>\n      <p>Dopo ogni tentativo, i colori delle tessere cambieranno per mostrarti quanto vicino sei andato ad indovinare la parola.</p>\n      <div class="examples">\n        <div class="example">\n          <div class="row">\n            <game-tile letter="b" evaluation="correct" reveal></game-tile>\n            <game-tile letter="u"></game-tile>\n            <game-tile letter="f"></game-tile>\n            <game-tile letter="f"></game-tile>\n            <game-tile letter="a"></game-tile>\n          </div>\n          <p>La lettera <strong>B</strong> è nella parola ed è nel posto giusto.</p>\n        </div>\n        <div class="example">\n          <div class="row">\n            <game-tile letter="p"></game-tile>\n            <game-tile letter="o"></game-tile>\n            <game-tile letter="r" evaluation="present" reveal></game-tile>\n            <game-tile letter="t"></game-tile>\n            <game-tile letter="o"></game-tile>\n          </div>\n          <p>La lettera <strong>R</strong> è nella parola ma nel posto sbagliato.</p>\n        </div>\n        <div class="example">\n          <div class="row">\n            <game-tile letter="v"></game-tile>\n            <game-tile letter="a"></game-tile>\n            <game-tile letter="g"></game-tile>\n            <game-tile letter="h" evaluation="absent" reveal></game-tile>\n            <game-tile letter="i"></game-tile>\n          </div>\n          <p>La lettera <strong>H</strong> non è nella parola.</p>\n        </div>\n      </div>\n      <p><strong>Una nuova parola ogni giorno!</strong></p>\n    </div>\n  </section>\n';
+  fs.innerHTML = '\n  <style>\n  .instructions {\n    font-size: 14px;\n    color: var(--color-tone-1)\n  }\n\n  .examples {\n    border-bottom: 1px solid var(--color-tone-4);\n    border-top: 1px solid var(--color-tone-4);\n  }\n\n  .example {\n    margin-top: 24px;\n    margin-bottom: 24px;\n  }\n\n  game-tile {\n    width: 40px;\n    height: 40px;\n  }\n\n  :host([page]) section {\n    padding: 16px;\n    padding-top: 0px;\n  }\n\n  </style>\n  <section>\n    <div class="instructions">\n      <p>Indovina una <strong>parola italiana</strong> di 5 lettere in 6 tentativi.</p>\n      <p>Con <strong>Squadra</strong> puoi confrontare i risultati con amici e familiari.</p>\n      <p>Dopo ogni tentativo, i colori delle tessere cambieranno per mostrarti quanto vicino sei andato ad indovinare la parola.</p>\n      <div class="examples">\n        <div class="example">\n          <div class="row">\n            <game-tile letter="b" evaluation="correct" reveal></game-tile>\n            <game-tile letter="u"></game-tile>\n            <game-tile letter="f"></game-tile>\n            <game-tile letter="f"></game-tile>\n            <game-tile letter="a"></game-tile>\n          </div>\n          <p>La lettera <strong>B</strong> è nella parola ed è nel posto giusto.</p>\n        </div>\n        <div class="example">\n          <div class="row">\n            <game-tile letter="p"></game-tile>\n            <game-tile letter="o"></game-tile>\n            <game-tile letter="r" evaluation="present" reveal></game-tile>\n            <game-tile letter="t"></game-tile>\n            <game-tile letter="o"></game-tile>\n          </div>\n          <p>La lettera <strong>R</strong> è nella parola ma nel posto sbagliato.</p>\n        </div>\n        <div class="example">\n          <div class="row">\n            <game-tile letter="v"></game-tile>\n            <game-tile letter="a"></game-tile>\n            <game-tile letter="g"></game-tile>\n            <game-tile letter="h" evaluation="absent" reveal></game-tile>\n            <game-tile letter="i"></game-tile>\n          </div>\n          <p>La lettera <strong>H</strong> non è nella parola.</p>\n        </div>\n      </div>\n      <p><strong>Una nuova parola ogni giorno!</strong></p>\n    </div>\n  </section>\n';
+  var helpInformation = document.createElement("template");
+  helpInformation.innerHTML = `
+  <style>
+  .help-information { padding-bottom: 16px; }
+  .help-information details, .help-feedback { border-top: 1px solid var(--color-tone-4); }
+  .help-information summary { cursor: pointer; }
+  .help-information summary, .help-feedback { font-size: 16px; padding: 14px 0; }
+  .help-information .setting-content { padding-bottom: 16px; font-size: 14px; line-height: 1.5; }
+  .help-information p { margin: 0 0 8px; }
+  .help-information a { color: var(--color-tone-1); }
+  .help-feedback { display: flex; justify-content: space-between; gap: 12px; }
+  .archive-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .archive-filter select {
+    min-height: 44px;
+    max-width: 100%;
+    padding: 6px 10px;
+    font: inherit;
+    color: inherit;
+    background: var(--color-background);
+    border: 1px solid var(--color-tone-4);
+    border-radius: 4px;
+  }
+  .archive-words { padding: 0; margin: 8px 0 0; list-style: none; }
+  .archive-words li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; }
+  .archive-words li + li { border-top: 1px solid var(--color-tone-5); }
+
+  </style>
+  <div class="help-information">
+    <details class="word-archive">
+      <summary>Archivio delle parole</summary>
+      <div class="setting-content">
+        <p>Consulta le soluzioni delle partite precedenti.</p>
+        <div class="archive-filter">
+          <label for="archive-month">Mese</label>
+          <select id="archive-month"></select>
+        </div>
+        <ul class="archive-words" aria-label="Parole del mese"></ul>
+      </div>
+    </details>
+    <details class="credits">
+      <summary>Crediti</summary>
+      <div class="setting-content">
+        <p>Adattamento italiano <a href="https://pietroppeter.github.io/wordle-it/" target="_blank" rel="noopener">Parle</a> di <a href="https://pietroppeter.github.io/" target="_blank" rel="noopener">Pietro Peterlongo</a>.</p>
+        <p><a href="https://www.nytimes.com/games/wordle/index.html" target="_blank" rel="noopener">Wordle</a> è stato creato da Josh Wardle ed è oggi pubblicato da The New York Times.</p>
+        <p>Dizionari italiani da <a href="https://github.com/napolux/paroleitaliane" target="_blank" rel="noopener">paroleitaliane (napolux)</a> e <a href="https://github.com/sigmasaur/AnagramSolver" target="_blank" rel="noopener">AnagramSolver (sigmasaur)</a>, con spunti da <a href="https://parolette.netlify.app/" target="_blank" rel="noopener">Parolette</a>.</p>
+      </div>
+    </details>
+    <div class="help-feedback">
+      <span>Feedback</span>
+      <a href="https://github.com/marco-svitol/wordle-team-it/issues/new" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+  `;
+
+  function setupWordArchive(root, game) {
+      var archive = root.querySelector(".word-archive");
+      var select = root.getElementById("archive-month");
+      var list = archive.querySelector(".archive-words");
+      var monthFormat = new Intl.DateTimeFormat("it-IT", { month: "long", year: "numeric", timeZone: "UTC" });
+      var dayFormat = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", timeZone: "UTC" });
+      var solutions = window.DailySolutions;
+      var lastDate;
+
+      function render() {
+          var today = window.PuzzleCalendar.puzzleId(Date.now());
+          if (today !== lastDate) {
+              var selected = select.value;
+              var months = solutions.archiveMonths(today);
+              select.replaceChildren(...months.map(function(month) {
+                  return new Option(monthFormat.format(new Date(month + "-01T00:00:00Z")), month);
+              }));
+              if (months.includes(selected)) select.value = selected;
+              select.disabled = !months.length;
+              lastDate = today;
+          }
+
+          var unfinished = game.gameStatus === Qa ? game.puzzleId : null;
+          var words = solutions.archiveWords(select.value, today, Aa, unfinished);
+          list.replaceChildren(...words.map(function(entry) {
+              var row = document.createElement("li");
+              var date = document.createElement("time");
+              date.dateTime = entry.puzzleId;
+              date.textContent = dayFormat.format(new Date(entry.puzzleId + "T00:00:00Z"));
+              var word = document.createElement(entry.word ? "strong" : "span");
+              word.textContent = entry.word ?? "Partita in corso";
+              row.append(date, word);
+              return row;
+          }));
+      }
+
+      archive.addEventListener("toggle", function() {
+          if (archive.open) render();
+      });
+      select.addEventListener("change", render);
+  }
+
   var ks = function(e) {
       n(t, e);
       var a = h(t);
@@ -1839,7 +1923,11 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
       return o(t, [{
           key: "connectedCallback",
           value: function() {
-              this.shadowRoot.appendChild(fs.content.cloneNode(!0))
+              this.shadowRoot.appendChild(fs.content.cloneNode(!0));
+              if (this.hasAttribute("page")) {
+                  this.shadowRoot.querySelector(".instructions").appendChild(helpInformation.content.cloneNode(true));
+                  setupWordArchive(this.shadowRoot, this.gameApp);
+              }
           }
       }]), t
   }(c(HTMLElement));

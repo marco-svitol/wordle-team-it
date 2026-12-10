@@ -30,7 +30,7 @@
   dialog.className = "team-dialog";
   dialog.setAttribute("aria-labelledby", "teams-title");
   dialog.innerHTML = [
-    '<header><h2 id="teams-title">Squadre</h2><button class="secondary close" aria-label="Chiudi">&times;</button></header>',
+    '<header><h2 id="teams-title">Squadra</h2><button class="secondary close" aria-label="Chiudi">&times;</button></header>',
     '<main class="team-panel"><p class="status" role="status" hidden></p>',
     '<section class="invitation" aria-labelledby="team-invite-heading" hidden>',
     '<h3 id="team-invite-heading">Invito a una squadra</h3><p class="invite-summary"></p>',
@@ -65,7 +65,7 @@
   openButton.style.cssText = "display:inline-grid;vertical-align:middle;background:none;border:0;cursor:pointer;color:var(--color-tone-1);font:inherit;font-weight:bold;line-height:1.15;padding:4px";
   teamBadge.style.cssText = "max-width:min(22vw,8rem);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:400";
   teamBadge.hidden = true;
-  openButton.append("Squadre", teamBadge);
+  openButton.append("Squadra", teamBadge);
   game.shadowRoot.querySelector("header .menu:last-child").prepend(openButton);
 
   function show(message) {
@@ -136,7 +136,7 @@
     var team = memberships?.[0];
     panel.querySelector(".create-section").hidden = Boolean(invitePreview) || Boolean(team);
     management.hidden = !team;
-    teamTitle.textContent = team?.name ?? "Squadre";
+    teamTitle.textContent = team?.name ?? "Squadra";
     teamBadge.textContent = team?.name ?? "";
     teamBadge.title = team?.name ?? "";
     teamBadge.hidden = !team;
@@ -162,7 +162,7 @@
     var team = memberships?.[0];
     standings.replaceChildren();
     if (!team) scorePanel.remove();
-    activeStats.showTeamResults(team ? scorePanel : null, team?.name);
+    activeStats.showTeamResults(team ? scorePanel : null, team?.name, Boolean(team?.owner));
     if (team) showStandings(team);
   }
   async function refreshTeamsPanel() {
