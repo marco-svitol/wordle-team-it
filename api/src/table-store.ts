@@ -32,8 +32,7 @@ export function storageUnavailable(error: unknown): boolean {
     || ["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "ENOTFOUND", "REQUEST_SEND_ERROR"].includes(code ?? "");
 }
 
-function tableClient(): TableClient {
-  const name = process.env.WORDLE_TABLE_NAME;
+export function tableClient(name = process.env.WORDLE_TABLE_NAME): TableClient {
   const endpoint = process.env.WORDLE_TABLE_ENDPOINT;
   const identity = process.env.WORDLE_TABLE_CLIENT_ID;
   if (!name) throw new Error("WORDLE_TABLE_NAME is required");
