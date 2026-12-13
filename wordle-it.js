@@ -1185,7 +1185,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
     <aside id="release" aria-label="Novità">
       <button type="button" id="dismiss-release" aria-label="Chiudi novità">×</button>
       <strong>È arrivato Par-le 2.0!</strong>
-      Parole da 4, 5 o 6 lettere, anche a tema. Puoi giocare offline dopo il caricamento e scambiare un tentativo con un aiuto.
+      Parole da 4, 5 o 6 lettere, anche a tema. Puoi scambiare un tentativo con un aiuto.
     </aside>`);
   Ka.content.querySelector("game-keyboard").insertAdjacentHTML("beforebegin",
       '<button id="hint" type="button" aria-haspopup="dialog" disabled>💡 Aiuto</button>');
