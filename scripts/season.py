@@ -83,7 +83,9 @@ def generate(start, days, excluded, previous=None):
     themes = set(Path('dict/editorial.txt').read_text().split())
     for w in themes - used:
         pool[len(w)].add(w)
-    targets = {4: round(days * .15), 6: round(days * .35)}
+    # Reserve one fifth for six letters, then keep the original 15:50 ratio.
+    six = round(days / 5)
+    targets = {4: round((days - six) * 3 / 13), 6: six}
     targets[5] = days - sum(targets.values())
     dates = [start + i * DAY for i in range(days)]
     chosen = {}

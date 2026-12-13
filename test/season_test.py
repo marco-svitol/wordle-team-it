@@ -15,7 +15,7 @@ class SeasonTests(unittest.TestCase):
         words = [row['word'] for row in future]
         self.assertEqual(len(set(words)), 365)
         self.assertTrue(set(words).isdisjoint(r['word'] for r in rows[-730:-365]))
-        self.assertEqual(Counter(map(len, words)), {4: 55, 5: 182, 6: 128})
+        self.assertEqual(Counter(map(len, words)), {4: 67, 5: 225, 6: 73})
         for i, row in enumerate(future):
             self.assertEqual(row['puzzleId'], (start + dt.timedelta(days=i)).isoformat())
         for size in (4, 5, 6):
