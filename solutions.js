@@ -4,25 +4,6 @@
 })(typeof globalThis === "object" ? globalThis : this, function (calendar) {
   "use strict";
 
-  // Preserve the published schedule. The replacement words are already valid guesses.
-  const revisionStart = "2027-01-01";
-  const replacements = new Map([
-    ["avolo", "abete"],
-    ["getto", "cesto"],
-    ["marre", "dente"],
-    ["metto", "lepre"],
-    ["nause", "nonno"],
-    ["oliai", "pozzo"],
-    ["roche", "nervo"],
-    ["schwa", "sassi"],
-    ["setto", "norma"],
-  ]);
-
-  function wordFor(puzzleId, solutions) {
-    const original = solutions[calendar.index(puzzleId) % solutions.length];
-    return puzzleId >= revisionStart ? replacements.get(original) ?? original : original;
-  }
-
   function archiveMonths(today) {
     const months = [];
     const yesterday = calendar.index(today) - 1;
@@ -37,21 +18,28 @@
     return months;
   }
 
-  function archiveWords(month, today, solutions, unfinishedPuzzleId) {
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return [];
-    const monthStart = month + "-01";
-    const [year, monthNumber] = month.split("-").map(Number);
-    const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-    const start = calendar.index(monthStart);
-    const first = Math.max(0, start);
-    const end = Math.min(calendar.index(today), start + daysInMonth);
-    const words = [];
-    for (let index = end - 1; index >= first; index--) {
-      const puzzleId = calendar.idAt(index);
-      words.push({ puzzleId, word: puzzleId === unfinishedPuzzleId ? null : wordFor(puzzleId, solutions) });
-    }
-    return words;
+  async function archiveWords(month, today, unfinishedPuzzleId) {
+    const rows = await request("/archive/" + month);
+    return rows.filter(row => row.puzzleId < today).map(row =>
+      row.puzzleId === unfinishedPuzzleId ? { ...row, word: null } : row);
   }
 
-  return { wordFor, archiveMonths, archiveWords };
+  async function request(path) {
+    const base = window.TEAM_CONFIG.API_BASE_URL.replace(/\/$/, "");
+    const response = await fetch(base + path, { cache: "no-store", signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error("Calendar unavailable");
+    return response.json();
+  }
+
+  async function load(today, state, fetchDaily = () => request("/daily")) {
+    const resume = state.puzzleId === today ||
+      (state.gameStatus === "IN_PROGRESS" && state.boardState?.some(Boolean));
+    const puzzle = resume ? { puzzleId: state.puzzleId, word: state.solution } : await fetchDaily();
+    if ((!resume && puzzle.puzzleId !== today) || !/^[a-z]{4,6}$/.test(puzzle.word || "")) {
+      throw new Error("Invalid puzzle or incorrect device date");
+    }
+    return puzzle;
+  }
+
+  return { load, archiveMonths, archiveWords };
 });
