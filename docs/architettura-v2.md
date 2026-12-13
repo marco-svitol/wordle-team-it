@@ -31,3 +31,9 @@ Conteggi per singolo file di righe distinte in minuscolo da a a z, senza accenti
 Pubblicare direttamente la nuova versione alla data scelta, preferibilmente a mezzanotte italiana. Avvisare i beta tester di aggiornare la pagina. Nessun periodo parallelo, calendario di compatibilità, blocco per versione o riconciliazione dei risultati. Sono accettabili discordanze tra client vecchi e nuovi e l’interruzione di una partita beta. Non cancellare i dati del sito per aggiornare il client.
 
 Conservare profili, squadre, amministratori, inviti e risultati memorizzati senza azzeramenti o conversioni. Verificare accesso a lasagne e ruolo di Marco. Testare le tre lunghezze, la classifica a punteggio invariato, il cambio di giorno, la modalità offline e la riservatezza del nuovo calendario.
+
+## Aiuto facoltativo e banner
+
+Il banner di Par-le 2.0 si chiude con la × e ricorda la scelta sul dispositivo. Dopo il primo tentativo si può spendere una riga per rivelare una posizione, dando priorità alle lettere gialle, oppure per escludere fino a 3, 4 o 5 lettere assenti dalla soluzione in base alla lunghezza. La scelta nel menu conferma la spesa. Annulla non consuma alcuna riga.
+
+L’aiuto è disponibile una sola volta, fuori dalla modalità difficile, quando restano almeno due tentativi e almeno due posizioni da scoprire. La condivisione indica l’aiuto con 💡. La riga usata conta già nei tentativi trasmessi alla squadra e non richiede una nuova penalità.

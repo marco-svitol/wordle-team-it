@@ -38,3 +38,13 @@
 .team-panel .remove-member { min-height: 44px; }
 
 .team-panel .last-result-note { display: block; font-size: .8em; margin-top: 2px; }
+
+/* Aiuto */
+#hintBox{font:16px/1.4 system-ui;background:var(--color-background);color:var(--color-tone-1);width:min(340px,82vw);border:none;border-radius:16px;padding:20px;box-shadow:0 12px 60px #0004}
+#hintBox::backdrop{background:#091e28aa}
+#hintBox h2{margin:0;font-size:21px}
+#hintBox p{margin:8px 0 16px}
+#hintBox button{display:block;width:100%;margin-top:10px;text-align:left;background:#e4f4ef;border:1px solid #90bdb3;border-radius:10px;padding:12px;font:600 16px system-ui;color:#123a38;cursor:pointer}
+#hintBox button[hidden]{display:none}
+#hintBox small{display:block;margin-top:3px;font-weight:400}
+#hintBox #cancelHint{text-align:center;background:none;color:inherit;border:0}
