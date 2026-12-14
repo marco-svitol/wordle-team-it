@@ -1,6 +1,7 @@
 // Run from the repository root with Playwright and Chromium available.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
+const fs = require("node:fs");
 const path = require("node:path");
 
 (async () => {
@@ -14,11 +15,22 @@ const path = require("node:path");
         if (url.origin !== "http://localhost") return route.abort();
         return route.fulfill({ path: path.join(process.cwd(), url.pathname) });
       });
+      const returning = width === 1280;
+      if (returning) await page.addInitScript(() => {
+        localStorage.setItem("gameState.v2", JSON.stringify({ lastPlayedTs: Date.now() }));
+      });
       await page.goto("http://localhost/index.html");
       const dialog = page.locator("#announcement");
-      const key = "parle.announcement";
-      const id = await dialog.getAttribute("data-announcement");
-      assert.ok(await dialog.isVisible());
+      const help = page.locator("game-modal[open] game-help");
+      const key = "parle.announcement." + await dialog.getAttribute("data-announcement");
+      if (!returning) {
+        await help.waitFor();
+        assert.equal(await dialog.isVisible(), false);
+        await page.locator("game-modal .close-icon").click();
+      }
+      await dialog.waitFor();
+      assert.equal(await help.count(), 0);
+      await dialog.locator("img").evaluate(img => img.decode());
       assert.ok(await dialog.locator("img").evaluate(img => img.naturalWidth > 0));
       assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
       await page.evaluate(() => {
@@ -29,12 +41,26 @@ const path = require("node:path");
       assert.equal(await page.evaluate(() => window.keyCount), 0);
       if (width === 320) await page.keyboard.press("Escape");
       else await dialog.getByRole("button").click();
-      await page.waitForFunction(([key, id]) => localStorage.getItem(key) === id, [key, id]);
+      await page.waitForFunction(key => localStorage.getItem(key) === "1", key);
       await page.reload();
+      await page.evaluate(() => document.querySelector("game-app").startupDone);
+      assert.equal(await help.count(), 0);
       assert.equal(await dialog.isVisible(), false);
-      await page.evaluate(key => localStorage.setItem(key, "previous"), key);
+      const future = [1, 2].map(n =>
+        `<dialog data-announcement="extra-${n}" data-priority="${n}"></dialog>`
+      ).join("");
+      await page.route("http://localhost/index.html", route => route.fulfill({
+        contentType: "text/html",
+        body: fs.readFileSync("index.html", "utf8").replace("<body>", "<body>" + future),
+      }));
       await page.reload();
-      assert.ok(await dialog.isVisible());
+      for (const priority of [2, 1]) {
+        const current = page.locator("dialog[open]");
+        await current.waitFor();
+        assert.equal(await current.getAttribute("data-announcement"), "extra-" + priority);
+        await page.keyboard.press("Escape");
+        await page.waitForFunction(n => localStorage.getItem("parle.announcement.extra-" + n) === "1", priority);
+      }
       await page.close();
       console.log("OK", width, height);
     }

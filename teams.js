@@ -627,8 +627,9 @@
     if (opening) opening.then(openTeams);
     else openTeams();
   });
-  if (sessionStorage.getItem(invitationKey)) openTeams();
-  else if (deviceKey) refresh().then(function () {
+  if (sessionStorage.getItem(invitationKey)) game.startupDone.then(openTeams);
+  else if (deviceKey) refresh().then(async function () {
+    await game.startupDone;
     if (memberships.length && !dialog.open) game.showStatsModal();
   }).catch(function (error) { show(message(error)); });
 })();
