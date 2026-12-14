@@ -1,3 +1,4 @@
+import { dailyHandler } from "./daily";
 import { app, type HttpRequest, type HttpResponseInit } from "@azure/functions";
 import { authenticate, AuthenticationError, type Player } from "./auth";
 import { storageUnavailable } from "./table-store";
@@ -100,4 +101,14 @@ app.http("acceptInvite", {
 app.http("previewInvite", {
   methods: ["POST"], authLevel: "anonymous", route: "invites/preview",
   handler: apiHandler(async request => previewInvite((await body(request)).token)),
+});
+
+const daily = dailyHandler();
+app.http("daily", {
+  methods: ["GET"], authLevel: "anonymous", route: "daily",
+  handler: () => daily(),
+});
+app.http("archive", {
+  methods: ["GET"], authLevel: "anonymous", route: "archive/{month}",
+  handler: request => daily(request.params.month ?? ""),
 });

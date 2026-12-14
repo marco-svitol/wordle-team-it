@@ -34,10 +34,11 @@ jobs:
         env:
           API_BASE_URL: ${{ vars.API_BASE_URL }}
         run: node scripts/write-config.cjs
+      - run: node scripts/pages.cjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
   deploy:
     needs: build
     runs-on: ubuntu-latest
