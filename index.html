@@ -21,6 +21,40 @@
     <link href="images/parle_logo_192x192.png" rel="apple-touch-icon" />
     <link rel="stylesheet" href="teams.css" />
     <style>
+      #announcement {
+        box-sizing: border-box;
+        width: min(390px, 92vw);
+        max-height: 92vh;
+        max-height: 92dvh;
+        padding: 18px 16px 24px;
+        border: 0;
+        border-radius: 24px;
+        background: #fffaf0;
+        color: #493346;
+        text-align: center;
+        box-shadow: 0 16px 60px #17122350;
+      }
+      #announcement::backdrop { background: #171223ad; }
+      #announcement img {
+        width: min(100%, 300px);
+        height: auto;
+        max-height: 42vh;
+        object-fit: contain;
+      }
+      #announcement h2 { margin: 10px 0 20px; font: 600 clamp(16px, 4.6vw, 20px)/1.4 system-ui, sans-serif; }
+      #announcement strong { display: block; font: bold clamp(29px, 8vw, 40px)/1.2 Georgia, serif; color: #ac3051; }
+      #announcement button {
+        min-height: 46px;
+        padding: 10px 32px;
+        border: 0;
+        border-radius: 24px;
+        background: #20685b;
+        color: white;
+        font: 700 16px system-ui, sans-serif;
+        cursor: pointer;
+      }
+      #announcement button:focus-visible { outline: 3px solid #ac3051; outline-offset: 3px; }
+
       /* Global Styles & Colors */
       :root {
         --green: #6aaa64;
@@ -119,6 +153,30 @@
     <script src="calendar.js"></script>
     <script src="solutions.js"></script>
     <script src="config.js"></script>
+    <!-- Change data-announcement for each new message. Remove the dialog to pause announcements. -->
+    <dialog id="announcement" data-announcement="nonna-papera-2026" aria-labelledby="announcement-title">
+      <img data-src="images/nonna-papera.svg" width="360" height="280" alt="Una nonna papera abbraccia un cuore">
+      <h2 id="announcement-title">Auguri di pronta guarigione a… <strong>Nonna Papera!</strong></h2>
+      <form method="dialog"><button autofocus>Un abbraccio!</button></form>
+    </dialog>
+    <script>
+      (() => {
+        const dialog = document.getElementById("announcement");
+        if (!dialog?.dataset.announcement || !dialog.showModal) return;
+        const key = "parle.announcement";
+        const id = dialog.dataset.announcement;
+        try {
+          if (localStorage.getItem(key) === id) return;
+        } catch { /* Storage may be disabled. */ }
+        const image = dialog.querySelector("img[data-src]");
+        if (image) image.src = image.dataset.src;
+        dialog.addEventListener("keydown", event => event.stopPropagation());
+        dialog.addEventListener("close", () => {
+          try { localStorage.setItem(key, id); } catch { /* Dismiss for this visit. */ }
+        }, { once: true });
+        dialog.showModal();
+      })();
+    </script>
     <script src="pending.js"></script>
     <script src="statistics.js"></script>
     <script src="wordle-it.js"></script>

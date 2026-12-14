@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 280" fill="none">
+  <title>Una nonna papera con gli occhiali stringe un cuore fra le ali</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#ffe4ae"/><stop offset="1" stop-color="#ffbf9b"/>
+    </linearGradient>
+    <linearGradient id="heart" x2=".35" y2="1">
+      <stop stop-color="#ff7785"/><stop offset="1" stop-color="#e63759"/>
+    </linearGradient>
+    <path id="petal" d="M0 0C-17-24 17-24 0 0" fill="#fffdf3"/>
+    <g id="flower">
+      <use href="#petal"/><use href="#petal" transform="rotate(60)"/>
+      <use href="#petal" transform="rotate(120)"/><use href="#petal" transform="rotate(180)"/>
+      <use href="#petal" transform="rotate(240)"/><use href="#petal" transform="rotate(300)"/>
+      <circle r="6" fill="#f2a32c"/>
+    </g>
+    <g id="sprig" fill="#469581">
+      <path d="M100 230Q54 193 48 147" stroke="#28665b" stroke-width="4"/>
+      <path d="M55 175Q17 161 30 126Q54 135 55 175M60 187Q50 141 75 140Q82 165 60 187M77 208Q39 208 20 178Q56 174 77 208M81 211Q68 184 97 164Q104 193 81 211"/>
+      <use href="#flower" transform="translate(49 145) rotate(25)"/>
+      <use href="#flower" transform="translate(47 207) scale(.8)"/>
+    </g>
+    <path id="wing" d="M91 200C76 215 82 247 113 254C137 261 153 240 147 234Q165 219 149 214Q153 196 126 209Q107 194 91 200Z"/>
+    <path id="spark" d="M0-12Q1-1 9 0Q1 1 0 12Q-1 1-9 0Q-1-1 0-12" fill="#efab3c"/>
+  </defs>
+  <circle cx="180" cy="145" r="119" fill="url(#sky)"/>
+  <use href="#sprig"/><use href="#sprig" transform="translate(360 -6) scale(-1 1)"/>
+  <use href="#spark" x="48" y="91"/><use href="#spark" x="290" y="49"/>
+  <use href="#spark" x="321" y="115"/>
+  <path fill="#ed5068" d="M80 66C44 48 65 28 76 46C86 26 104 45 80 66M282 101C255 74 280 66 284 81C306 69 303 92 282 101"/>
+  <g stroke="#493346" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#388b83" d="M76 227Q70 169 148 161H212Q287 171 284 227Q251 264 180 262Q109 264 76 227Z"/>
+    <path fill="#f9faf3" d="M114 172Q131 150 180 163Q229 150 246 172Q234 223 180 190Q128 223 114 172Z"/>
+    <g transform="rotate(-7 180 120)">
+      <path fill="#d2d3df" d="M132 64C107 59 103 29 123 22C127 1 165 4 169 24C192 38 171 66 132 64Z"/>
+      <path stroke="#fff" stroke-width="6" d="M124 35Q136 13 154 22"/>
+      <path stroke="#397569" stroke-width="10" d="M124 61Q143 41 172 42"/>
+      <path fill="#fffdf5" d="M108 116C94 57 143 42 184 42C240 42 258 85 249 119C275 168 220 189 181 190C135 190 82 161 108 116Z"/>
+      <path fill="#d9dce6" d="M104 117Q76 101 99 76Q94 55 123 52Q140 24 182 38Q216 28 229 51Q267 52 260 83Q278 103 251 119Q249 82 213 68Q184 97 140 77Q116 76 104 117Z"/>
+      <path stroke="#fff" stroke-width="7" d="M115 69Q126 58 135 61M145 55Q161 43 179 52M224 59Q244 61 246 77"/>
+      <use href="#flower" stroke="none" transform="translate(111 72) scale(.84)"/>
+      <g fill="#ffb5a9" stroke="none">
+        <ellipse cx="126" cy="144" rx="15" ry="9"/><ellipse cx="235" cy="144" rx="15" ry="9"/>
+      </g>
+      <path d="M130 99Q137 92 147 95M210 95Q220 91 228 98"/>
+      <path fill="#ef9141" d="M151 147Q179 204 211 147Z"/>
+      <path fill="#8f3946" d="M158 150Q181 187 204 150Z"/>
+      <path fill="#ffbd50" d="M144 145C144 138 161 141 168 132Q181 120 194 132C201 141 218 138 218 145C218 158 145 161 144 145Z"/>
+      <path stroke="#ffedac" stroke-width="4" d="M171 139L179 134"/>
+      <g stroke="#683c61" stroke-width="5">
+        <circle cx="143" cy="120" r="24"/><circle cx="218" cy="120" r="24"/>
+        <path d="M167 118Q180 109 194 118M119 116L104 110M242 116L253 110"/>
+      </g>
+      <path stroke-width="5" d="M132 123Q143 108 154 123M207 123Q218 108 229 123"/>
+    </g>
+    <path fill="url(#heart)" d="M180 274C158 263 116 232 121 201C125 175 163 171 180 198C197 171 235 175 239 201C244 232 202 263 180 274Z"/>
+    <path stroke="#ffc2be" stroke-width="6" d="M135 203Q140 190 153 192"/>
+    <g fill="#fffdf5">
+      <use href="#wing"/><use href="#wing" transform="translate(360 0) scale(-1 1)"/>
+    </g>
+    <path d="M149 214L135 221M147 234L139 237M211 214L225 221M213 234L221 237"/>
+  </g>
+</svg>
