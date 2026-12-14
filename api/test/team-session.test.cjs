@@ -42,6 +42,7 @@ async function start({ href = "https://game.example/", saved = new Map(), sessio
     confirm: () => true,
   };
   const game = {
+    startupDone: Promise.resolve(),
     gameStatus: completed ? (completed.attempts === null ? "FAIL" : "WIN") : "IN_PROGRESS",
     puzzleId: completed?.puzzleId,
     rowIndex: completed?.attempts,
