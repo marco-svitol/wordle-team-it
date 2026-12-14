@@ -19,6 +19,12 @@ const path = require("node:path");
       if (returning) await page.addInitScript(() => {
         localStorage.setItem("gameState.v2", JSON.stringify({ lastPlayedTs: Date.now() }));
       });
+      // Global messages are opt-in. Inject one only in this test.
+      const html = fs.readFileSync("index.html", "utf8").replace("<body>", `<body>
+        <dialog id="announcement" class="announcement" data-announcement="test">
+          <img data-src="images/cuore.svg" alt=""><form method="dialog"><button autofocus>OK</button></form>
+        </dialog>`);
+      await page.route("http://localhost/index.html", route => route.fulfill({ contentType: "text/html", body: html }));
       await page.goto("http://localhost/index.html");
       const dialog = page.locator("#announcement");
       const help = page.locator("game-modal[open] game-help");
@@ -51,7 +57,7 @@ const path = require("node:path");
       ).join("");
       await page.route("http://localhost/index.html", route => route.fulfill({
         contentType: "text/html",
-        body: fs.readFileSync("index.html", "utf8").replace("<body>", "<body>" + future),
+        body: html.replace("<body>", "<body>" + future),
       }));
       await page.reload();
       for (const priority of [2, 1]) {
