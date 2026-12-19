@@ -307,6 +307,13 @@
     var actions = document.createElement("div");
     actions.className = "actions";
     section.appendChild(actions);
+    if (window.TeamBoard && team.announcements) {
+      const board = document.createElement("button");
+      board.className = "board-open";
+      board.textContent = team.owner ? "Gestisci annunci" : "Bacheca";
+      board.onclick = () => window.TeamBoard.open(team, api);
+      actions.appendChild(board);
+    }
     actions.appendChild(inviteActions(team));
     var leave = document.createElement("button");
     leave.className = "leave-team";
@@ -628,8 +635,13 @@
     else openTeams();
   });
   if (sessionStorage.getItem(invitationKey)) game.startupDone.then(openTeams);
-  else if (deviceKey) refresh().then(async function () {
-    await game.startupDone;
-    if (memberships.length && !dialog.open) game.showStatsModal();
-  }).catch(function (error) { show(message(error)); });
+  else if (deviceKey) {
+    // Membership loads alongside the rules. Restored results also wait for this queue.
+    game.startupDone = Promise.all([game.startupDone, refresh()]).then(async function () {
+      const team = memberships[0];
+      if (!team || dialog.open || game.tileIndex) return;
+      if (window.TeamBoard && team.announcements) await window.TeamBoard.unread(team, api);
+      if (!dialog.open && !game.tileIndex) game.showStatsModal();
+    }).catch(function (error) { show(message(error)); });
+  }
 })();

@@ -31,6 +31,60 @@
 .team-panel summary { cursor: pointer; }
 .team-panel .rank-message { padding: 10px 12px; border-radius: 6px; background: var(--color-tone-6); line-height: 1.4; }
 
+.board {
+  box-sizing: border-box; width: min(94vw, 490px); max-height: 92dvh; padding: 0 20px 20px;
+  color: var(--color-tone-1); background: var(--color-background); border: none; border-radius: 20px;
+  font: 15px/1.4 system-ui, sans-serif; overflow-wrap: anywhere;
+}
+.board::backdrop { background: #17122399; }
+.board * { box-sizing: border-box; }
+.board header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0 12px; }
+.board h2, .board h3, .board p { margin: 0; }
+.board h2 { font-size: 23px; }
+.board h3, .board summary { font-size: 16px; margin: 18px 0 8px; font-weight: bold; }
+.board small { display: block; color: var(--color-tone-2); font-size: 13px; }
+.board button, .team-panel .board-open {
+  min-height: 44px; border: 0; background: #20685b; color: white; border-radius: 12px;
+  padding: 10px 14px; cursor: pointer; font: 600 15px system-ui, sans-serif;
+}
+.board button:disabled { opacity: .6; }
+.board .quiet { color: inherit; background: var(--color-tone-6); font-size: 14px; padding: 8px; }
+.board header .quiet { font-size: 25px; min-width: 44px; }
+.board .danger, .board .total, .board-error { color: #b02c50; }
+.nightmode .board :is(.danger,.total,.board-error) { color: #ffa9b4; }
+.board .new-notice { width: 100%; margin-bottom: 10px; }
+.board article { display: grid; grid-template-columns: 24% minmax(0,1fr); align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--color-tone-4); }
+.board img { width: 100%; display: block; }
+.board-actions { display: flex; gap: 6px; grid-column: 1/-1; flex-wrap: wrap; }
+.board-actions button { flex: 1; }
+.board form { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; margin-top: 14px; }
+.board fieldset { min-width: 0; border: none; margin: 0; padding: 0; }
+.board label, .board legend { font-weight: 600; font-size: 14px; }
+.board input:not([type=checkbox],[type=radio]), .board textarea {
+  display: block; width: 100%; min-width: 0; border: 1px solid var(--color-tone-4); padding: 9px;
+  font: 16px system-ui, sans-serif; color: inherit; background: transparent; border-radius: 9px; margin-top: 4px;
+}
+.board .check { display: flex; gap: 8px; align-items: center; cursor: pointer; min-height: 32px; }
+.board input[type=checkbox] { width: 20px; height: 20px; accent-color: #20685b; }
+.board output { float: right; font-weight: normal; }
+.board .dates { display: flex; flex-wrap: wrap; gap: 8px; }
+.board .dates label { flex: 1 1 148px; min-width: 0; }
+.board .gallery { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; margin-top: 6px; }
+.board .gallery label { position: relative; cursor: pointer; }
+.board .gallery input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.board .gallery img { border-radius: 12px; background: #fff7eb; padding: 3px; border: 3px solid transparent; }
+.board .gallery input:checked + img { border-color: #288975; background: #dbf5e9; }
+.board .gallery input:focus-visible + img { outline: 2px solid currentColor; }
+.team-card { overflow-wrap: anywhere; }
+.team-card small { display: block; margin-top: 14px; }
+.team-card p:empty { display: none; }
+.team-card h2 { white-space: pre-line; }
+.announcement .card-close { position: absolute; top: 6px; right: 6px; font-size: 24px; padding: 0; width: 46px; color: #493346; background: #fffaf0; }
+
+.board form .board-actions { position: sticky; bottom: -20px; padding: 10px 0; background: var(--color-background); }
+.board form :is(input,textarea) { scroll-margin-block: 70px; }
+.team-card h2 { text-wrap: balance; }
+
 .team-panel .member-manager { margin: 12px 0; }
 .team-panel .member-manager ul { margin: 8px 0; padding: 0; list-style: none; }
 .team-panel .member-manager li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }

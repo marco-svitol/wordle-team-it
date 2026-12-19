@@ -153,12 +153,8 @@
     <script src="calendar.js"></script>
     <script src="solutions.js"></script>
     <script src="config.js"></script>
-    <!-- Use a unique data-announcement per message. Higher data-priority opens first, after the rules. -->
-    <dialog id="announcement" class="announcement" data-priority="10" data-announcement="nonna-papera-2026" aria-labelledby="announcement-title">
-      <img data-src="images/nonna-papera.svg" width="360" height="280" alt="Una nonna papera abbraccia un cuore">
-      <h2 id="announcement-title">Auguri di pronta guarigione a… <strong>Nonna Papera!</strong></h2>
-      <form method="dialog"><button autofocus>Un abbraccio!</button></form>
-    </dialog>
+    <!-- Global announcements can still use dialog.announcement[data-announcement] here. -->
+    <script src="bacheca.js"></script>
     <script src="pending.js"></script>
     <script src="statistics.js"></script>
     <script src="wordle-it.js"></script>

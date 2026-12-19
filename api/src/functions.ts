@@ -1,14 +1,14 @@
 import { app, type HttpRequest, type HttpResponseInit } from "@azure/functions";
 import { authenticate, AuthenticationError, type Player } from "./auth";
-import { storageUnavailable } from "./table-store";
+import { activeStore, storageUnavailable } from "./table-store";
 import { saveResult, validResult } from "./results";
-import { acceptInvite, createInvite, createTeam, leaveTeam, listManageableMembers, listTeams, previewInvite, removeMember, teamDetails, TeamError } from "./teams";
+import { teamService, acceptInvite, createInvite, createTeam, leaveTeam, listManageableMembers, listTeams, previewInvite, removeMember, teamDetails, TeamError } from "./teams";
 
 type TeamAction = (player: Player, request: HttpRequest) => Promise<unknown>;
 function apiHandler(action: (request: HttpRequest) => Promise<unknown>) {
   return async (request: HttpRequest): Promise<HttpResponseInit> => {
     try {
-      return { status: 200, jsonBody: await action(request) };
+      return { status: 200, headers: { "Cache-Control": "private, no-store" }, jsonBody: await action(request) };
     } catch (error) {
       if (error instanceof AuthenticationError) return { status: 401, jsonBody: { error: "unauthorized" } };
       if (error instanceof TeamError) return { status: error.status, jsonBody: { error: error.code } };
@@ -73,6 +73,11 @@ app.http("team", {
   methods: ["GET"], authLevel: "anonymous", route: "teams/{id}",
   handler: teamHandler(async (player, request) =>
     teamDetails(player, request.params.id, undefined, request.query.get("puzzleId") ?? undefined)),
+});
+app.http("announcements", {
+  methods: ["POST"], authLevel: "anonymous", route: "teams/{id}/announcements",
+  handler: teamHandler(async (player, request) =>
+    teamService(activeStore()).announcement(player, request.params.id, await body(request))),
 });
 app.http("leaveTeam", {
   methods: ["DELETE"], authLevel: "anonymous", route: "teams/{id}/membership",
