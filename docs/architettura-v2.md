@@ -4,7 +4,7 @@ Riferimento progettuale del 13 dicembre 2026. La data di rilascio resta da scegl
 
 ## Partita e calendario
 
-Tutti ricevono la stessa parola di 4, 5 o 6 lettere per la giornata di Roma. Restano sei tentativi. Una vittoria vale 7 meno il numero di tentativi, una sconfitta zero. La lunghezza non modifica il punteggio. Restano le classifiche settimanale e generale, con le regole attuali di parità e visibilità.
+Tutti ricevono la stessa parola di 4, 5 o 6 lettere per la giornata di Roma. Restano sei tentativi. Una vittoria vale max(0, 7 − tentativi − aiuti). Una sconfitta vale zero. La lunghezza non modifica il punteggio. Restano le classifiche settimanale e generale, con le regole attuali di parità e visibilità.
 
 Il calendario privato integra stagioni, festività italiane fisse e mobili e giornate senza tema. La selezione editoriale deve privilegiare termini comuni, limitare ripetizioni e famiglie troppo simili e verificare che ogni soluzione sia un tentativo ammesso. La distribuzione 18,46% / 61,54% / 20% e le 7.000–9.000 soluzioni sono ipotesi da validare. La prima lunghezza che esaurisce le parole disponibili determina la durata senza ripetizioni.
 
@@ -30,10 +30,12 @@ Conteggi per singolo file di righe distinte in minuscolo da a a z, senza accenti
 
 Pubblicare direttamente la nuova versione alla data scelta, preferibilmente a mezzanotte italiana. Avvisare i beta tester di aggiornare la pagina. Nessun periodo parallelo, calendario di compatibilità, blocco per versione o riconciliazione dei risultati. Sono accettabili discordanze tra client vecchi e nuovi e l’interruzione di una partita beta. Non cancellare i dati del sito per aggiornare il client.
 
-Conservare profili, squadre, amministratori, inviti e risultati memorizzati senza azzeramenti o conversioni. Verificare accesso a lasagne e ruolo di Marco. Testare le tre lunghezze, la classifica a punteggio invariato, il cambio di giorno, la modalità offline e la riservatezza del nuovo calendario.
+Conservare profili, squadre, amministratori, inviti e risultati memorizzati senza azzeramenti o conversioni. Verificare accesso a lasagne e ruolo di Marco. Testare le tre lunghezze, la classifica con e senza aiuti, il cambio di giorno, la modalità offline e la riservatezza del nuovo calendario.
 
-## Aiuto facoltativo e banner
+## Aiuti e banner
 
-Il banner di Par-le 2.0 si chiude con la × e ricorda la scelta sul dispositivo. Dopo il primo tentativo si può spendere una riga per rivelare una posizione, dando priorità alle lettere gialle, oppure per escludere fino a 3, 4 o 5 lettere assenti dalla soluzione in base alla lunghezza. La scelta nel menu conferma la spesa. Annulla non consuma alcuna riga.
+Il banner di Par-le 2.0 si chiude con la × e ricorda la scelta sul dispositivo. Dopo il primo tentativo si possono chiedere al massimo due aiuti, con almeno una parola valida giocata tra i due. Ogni aiuto costa un punto e lascia libere tutte le righe per i sei tentativi. Annullare la scelta non costa punti. La modalità difficile e l’ultima posizione da indovinare restano senza aiuti.
 
-L’aiuto è disponibile una sola volta, fuori dalla modalità difficile, quando restano almeno due tentativi e almeno due posizioni da scoprire. La condivisione indica l’aiuto con 💡. La riga usata conta già nei tentativi trasmessi alla squadra e non richiede una nuova penalità.
+Ogni volta si può scegliere se rivelare una posizione, dando priorità alle lettere gialle, oppure escludere fino a 3, 4 o 5 lettere assenti dalla soluzione in base alla lunghezza. Gli indizi già ottenuti restano visibili e non vengono ripetuti. Il secondo aiuto può essere dello stesso tipo del primo. La condivisione mostra una lampadina per ogni aiuto e solo le righe giocate.
+
+Il client salva gli indizi nella partita locale e invia solo il numero di aiuti con il risultato, anche quando ritenta un invio offline. Il server convalida il conteggio e calcola i punti delle classifiche. Come per i tentativi, il conteggio è dichiarato dal client. I vecchi risultati senza il campo hints sono conteggiati con zero aiuti. Le statistiche personali continuano a registrare i tentativi effettivi. Rilasciare le API prima del frontend.

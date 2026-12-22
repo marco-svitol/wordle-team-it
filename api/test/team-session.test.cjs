@@ -42,9 +42,11 @@ async function start({ href = "https://game.example/", saved = new Map(), sessio
     confirm: () => true,
   };
   const game = {
+    startupDone: Promise.resolve(),
     gameStatus: completed ? (completed.attempts === null ? "FAIL" : "WIN") : "IN_PROGRESS",
     puzzleId: completed?.puzzleId,
     rowIndex: completed?.attempts,
+    hints: Array(completed?.hints ?? 0).fill({}),
     shadowRoot: element(),
     showStatsModal() { events.get("game-results-opened")({ detail: { stats } }); },
   };
@@ -166,7 +168,7 @@ test("the new beta ignores a previous browser identity and pending invitation", 
 });
 
 test("a completed solo puzzle is published when the player creates a team", async () => {
-  const completed = { puzzleId: "2026-12-09", attempts: 3 };
+  const completed = { puzzleId: "2026-12-09", attempts: 3, hints: 2 };
   const entry = await start({ completed });
   await entry.button.onclick();
   const form = entry.panel.querySelector("#create");

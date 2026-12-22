@@ -19,7 +19,7 @@ const server = http.createServer((request, response) => {
   response.end(fs.readFileSync(file));
 });
 
-async function play(browser, solution, choice) {
+async function play(browser, solution, choice, second, attempts = second ? 3 : choice ? 2 : 1) {
   word = solution;
   calls = 0;
   const ctx = await browser.newContext({ viewport: { width: 320, height: 640 } });
@@ -47,7 +47,7 @@ async function play(browser, solution, choice) {
     await page.waitForSelector("game-app game-row");
     assert.equal(await banner.isVisible(), false);
     if (choice) {
-      const first = { mare: "pane", prato: "carta", limone: "gelato" }[solution];
+      const first = { mare: "lupo", prato: "carta", limone: "gelato" }[solution];
       await page.keyboard.type(first);
       await page.keyboard.press("Enter");
       await page.waitForFunction(() => {
@@ -60,10 +60,12 @@ async function play(browser, solution, choice) {
       assert.equal(await page.locator("game-app").evaluate(g => g.rowIndex), 1);
       await hint.click();
       await page.locator(choice).click();
+      assert.equal(await page.locator("game-app").evaluate(g => g.rowIndex), 1);
+      assert.ok(await hint.isDisabled());
       await page.reload();
       await page.waitForSelector("game-app game-row");
       assert.ok(await hint.isDisabled());
-      const saved = await page.locator("game-app").evaluate(g => g.hint);
+      const saved = await page.locator("game-app").evaluate(g => g.hints[0]);
       assert.equal(saved.row, 1);
       if (choice === "#removeKeys") {
         assert.equal(new Set(saved.removed).size, word.length - 1);
@@ -77,11 +79,41 @@ async function play(browser, solution, choice) {
         assert.notEqual(word[saved.index], first[saved.index]);
         if (word === "prato") assert.ok("ra".includes(word[saved.index]));
       }
+      if (second) {
+        for (let row = 2; row < attempts; row++) {
+          await page.keyboard.type(first);
+          await page.keyboard.press("Enter");
+          await page.waitForFunction(n => {
+            const g = document.querySelector("game-app");
+            return g.rowIndex === n && g.canInput;
+          }, row);
+        }
+        await page.keyboard.type(solution[0]);
+        await hint.click();
+        await page.locator(second).click();
+        assert.equal(await page.locator("game-app").evaluate(g => g.tileIndex), 1);
+        await page.reload();
+        await page.waitForSelector("game-app game-row");
+        const hints = await page.locator("game-app").evaluate(g => g.hints);
+        assert.equal(hints.length, 2);
+        assert.ok(await hint.isDisabled());
+        if (choice === second && saved.removed)
+          assert.ok(!hints[1].removed.some(c => saved.removed.includes(c)));
+        if (choice === second && !saved.removed) assert.notEqual(hints[1].index, saved.index);
+      }
     }
+    await page.evaluate(() => window.addEventListener("puzzle-completed", event => { window.result = event.detail; }));
     await page.keyboard.type(solution);
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => document.querySelector("game-app").gameStatus === "WIN");
-    assert.equal(await page.locator("game-app").evaluate(g => g.rowIndex), choice ? 3 : 1);
+    assert.equal(await page.locator("game-app").evaluate(g => g.rowIndex), attempts);
+    const used = second ? 2 : choice ? 1 : 0;
+    assert.equal(await page.evaluate(() => window.result.hints), used);
+    assert.equal(await page.evaluate(() => window.result.attempts), attempts);
+    if (second) {
+      const points = Math.max(0, 7 - attempts - used);
+      assert.ok((await page.locator("#score-summary").innerText()).includes("2 aiuti · " + points + " punti"));
+    }
     assert.equal(calls, 1);
     console.log("Offline OK", solution.length, choice || "senza aiuto");
   } finally {
@@ -96,6 +128,10 @@ server.listen(0, "127.0.0.1", async () => {
     for (const choice of [null, "#position", "#removeKeys"]) {
       for (const solution of ["mare", "prato", "limone"]) await play(browser, solution, choice);
     }
+    for (const first of ["#position", "#removeKeys"]) {
+      for (const second of ["#position", "#removeKeys"]) await play(browser, "mare", first, second);
+    }
+    await play(browser, "prato", "#removeKeys", "#position", 6);
   } catch (error) {
     console.error(error);
     process.exitCode = 1;

@@ -36,3 +36,16 @@ test("the new beta leaves old pending results out of synchronization", async () 
   assert.deepEqual(queue.read(store), []);
   assert.equal(store.getItem("teamPendingResults.v1"), previous);
 });
+
+test("offline retries keep both hints and reject a different penalty", async () => {
+  const store = storage();
+  const result = { puzzleId: "2026-07-14", attempts: 5, hints: 2 };
+  queue.put(store, "account", result);
+  await queue.flush(store, "account", async () => ({ status: 503 }));
+  assert.throws(() => queue.put(store, "account", { ...result, hints: 1 }));
+  await queue.flush(store, "account", async sent => {
+    assert.deepEqual(sent, result);
+    return { status: 200 };
+  });
+  assert.deepEqual(queue.read(store), []);
+});

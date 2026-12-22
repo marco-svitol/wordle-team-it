@@ -1,3 +1,6 @@
+import { visibleNotices, writeNotice } from "./announcements";
+import { TeamError } from "./team-error";
+export { TeamError } from "./team-error";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Player } from "./auth";
 import {
@@ -6,10 +9,6 @@ import {
 } from "./table-store";
 
 const calendar: { puzzleId(date: Date | number): string; index(id: string): number } = require("./calendar.js");
-export class TeamError extends Error {
-  constructor(public status: number, public code: string) { super(code); }
-}
-
 function text(value: unknown, max: number): string {
   if (typeof value !== "string" || !value.trim() || value.trim().length > max) throw new TeamError(400, "invalid_input");
   return value.trim();
@@ -38,13 +37,13 @@ type Standing = {
   nickname: Row["nickname"];
   played: boolean;
   attempts: number | null;
-  lastResult: { puzzleId: string; attempts: number | null; points: number } | null;
+  lastResult: { puzzleId: string; attempts: number | null; hints?: number; points: number } | null;
   weekly: number;
   allTime: number;
   isYou: boolean;
 };
 
-export function teamService(store: Store) {
+export function teamService(store: Store, clock = Date.now) {
   function profileChange(player: string, existing: Row | undefined, nickname: string | undefined, team: string, membership: string): Change {
     if (existing) return update(existing, { team, membership });
     if (!nickname) throw new TeamError(409, "profile_required");
@@ -90,7 +89,19 @@ export function teamService(store: Store) {
       const id = profile?.team;
       const team = id ? await store.get(directory, teamKey(String(id))) : undefined;
       const nickname = profile?.nickname ?? null;
-      return { teams: team?.active ? [{ id, name: team.name, nickname, owner: team.owner === key }] : [], teamLimit: 1, nickname };
+      if (!team?.active || !profile?.membership) return { teams: [], teamLimit: 1, nickname };
+      const announcements = await visibleNotices(store, team, key, clock());
+      return { teams: [{ id, name: team.name, nickname, owner: team.owner === key, announcements }], teamLimit: 1, nickname };
+    },
+
+    async announcement(player: Player, value: string, data: Record<string, unknown>) {
+      const id = teamId(value), key = player.id.toString("hex");
+      return changeMembership(async () => {
+        const team = await store.get(directory, teamKey(id));
+        const profile = await store.get(directory, profileKey(key));
+        if (!team?.active || profile?.team !== id || !profile.membership) throw new TeamError(403, "forbidden");
+        return writeNotice(store, team, key, data, clock());
+      });
     },
 
     async createTeam(player: Player, value: unknown, nickname: unknown, requestId: unknown) {
@@ -242,10 +253,11 @@ export function teamService(store: Store) {
               if (!reveal) continue;
               attempts = playedAttempts;
             }
-            const points = playedAttempts === null ? 0 : 7 - playedAttempts;
+            const hints = Number(result.hints ?? 0);
+            const points = playedAttempts === null ? 0 : Math.max(0, 7 - playedAttempts - hints);
             allTime += points;
             if (result.rowKey >= monday) weekly += points;
-            lastResult = { puzzleId: result.rowKey, attempts: playedAttempts, points };
+            lastResult = { puzzleId: result.rowKey, attempts: playedAttempts, points, ...(hints ? { hints } : {}) };
           }
           return { nickname: member.nickname, played, attempts, lastResult, weekly, allTime, isYou: member.player === key };
         })));

@@ -1,8 +1,8 @@
-import { activeStore, directory, profileKey, resultPartition, statusOf, type Store } from "./table-store";
+import { type Row, activeStore, directory, profileKey, resultPartition, statusOf, type Store } from "./table-store";
 import type { Player } from "./auth";
 
 const calendar: { puzzleId(date: Date | number): string; index(id: string): number } = require("./calendar.js");
-export type Result = { puzzleId: string; attempts: number | null };
+export type Result = { puzzleId: string; attempts: number | null; hints?: number };
 type ResultOutcome = "saved" | "conflict" | "expired" | "profile_required";
 
 export function validResult(value: unknown): value is Result {
@@ -10,7 +10,9 @@ export function validResult(value: unknown): value is Result {
   const result = value as Result;
   if (typeof result.puzzleId !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(result.puzzleId)) return false;
   const date = new Date(result.puzzleId + "T00:00:00Z");
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === result.puzzleId &&
+  const hints = result.hints === undefined ? 0 : result.hints;
+  return Number.isInteger(hints) && hints >= 0 && hints <= 2 && hints < (result.attempts ?? 6) &&
+    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === result.puzzleId &&
     (result.attempts === null || Number.isInteger(result.attempts) && result.attempts >= 1 && result.attempts <= 6);
 }
 
@@ -20,13 +22,15 @@ export async function storeResult(store: Store, player: Player, result: Result, 
   if (!profile) return "profile_required";
   const partition = resultPartition(key);
   const existing = await store.get(partition, result.puzzleId);
-  const attempts = result.attempts ?? 0;
-  if (existing) return existing.attempts === attempts ? "saved" : "conflict";
+  const attempts = result.attempts ?? 0, hints = result.hints ?? 0;
+  const matches = (row: Row) =>
+    row.attempts === attempts && (row.hints ?? 0) === hints;
+  if (existing) return matches(existing) ? "saved" : "conflict";
   const difference = calendar.index(calendar.puzzleId(now)) - calendar.index(result.puzzleId);
   if (difference !== 0 && difference !== 1) return "expired";
   try {
     await store.create({
-      partitionKey: partition, rowKey: result.puzzleId, attempts,
+      partitionKey: partition, rowKey: result.puzzleId, attempts, hints,
       membership: String(profile.membership ?? ""),
     });
     return "saved";
@@ -34,7 +38,7 @@ export async function storeResult(store: Store, player: Player, result: Result, 
     if (statusOf(error) !== 409) throw error;
     const winner = await store.get(partition, result.puzzleId);
     if (!winner) throw error;
-    return winner.attempts === attempts ? "saved" : "conflict";
+    return matches(winner) ? "saved" : "conflict";
   }
 }
 

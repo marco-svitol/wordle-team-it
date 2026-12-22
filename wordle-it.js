@@ -852,7 +852,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
           rowIndex: null,
           solution: null,
           gameStatus: null,
-          hint: null, lastPlayedTs: null,
+          hints: [], lastPlayedTs: null,
           lastCompletedTs: null,
           restoringFromLocalStorage: null,
           hardMode: !1
@@ -1160,6 +1160,39 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   Ka.innerHTML = "\n  <style>\n  .toaster {\n    position: absolute;\n    top: 10%;\n    left: 50%;\n    transform: translate(-50%, 0);\n    pointer-events: none;\n    width: fit-content;\n  }\n  #game-toaster {\n    z-index: ".concat(1e3, ";\n  }\n  #system-toaster {\n    z-index: ").concat(4e3, ';\n  }\n\n  #game {\n    width: 100%;\n    max-width: var(--game-max-width);\n    margin: 0 auto;\n    height: 100%;\n    display: flex;\n    flex-direction: column;\n  }\n  header {\n    display: flex;\n    justify-content: space-between;\n    align-items: center;\n    height: var(--header-height);\n    color: var(--color-tone-1);\n    border-bottom: 1px solid var(--color-tone-4);\n  }\n  header .title {\n    font-weight: 700;\n    font-size: clamp(17px, 5vw, 25px);\n    line-height: 1.05;\n    margin: 0 6px;\n    text-align: center;\n  }\n\n  #board-container {\n    display: flex;\n    justify-content: center;\n    align-items: center;\n    flex-grow: 1;\n    overflow: hidden;\n  }\n  #board {\n    display: grid;\n    grid-template-rows: repeat(6, 1fr);\n    grid-gap: 5px;\n    padding:10px;\n    box-sizing: border-box;\n  }\n  button.icon {\n    background: none;\n    border: none;\n    cursor: pointer;\n  }\n  #debug-tools {\n    position: absolute;\n    bottom: 0;\n  }\n\n  </style>\n  <game-theme-manager>\n    <div id="game">\n      <header>\n        <div class="menu">\n          <button id="help" class="icon" aria-label="Come giocare">\n            <game-icon icon="help"></game-icon>\n          </button>\n        </div>\n        <div class="title">\n         Par-le in squadra\n        </div>\n        <div class="menu">\n          <button id="settings" class="icon">\n            <game-icon icon="settings"></game-icon>\n          </button>\n        </div>\n      </header>\n        <div id="board-container">\n          <div id="board"></div>\n        </div>\n        <game-keyboard></game-keyboard>\n        <game-modal></game-modal>\n        <game-page></game-page>\n        <div class="toaster" id="game-toaster"></div>\n        <div class="toaster" id="system-toaster"></div>\n    </div>\n  </game-theme-manager>\n  <div id="debug-tools"></div>\n');
   var Va = document.createElement("template");
   Va.innerHTML = '\n<button id="reveal">reveal</button>\n<button id="shake">shake</button>\n<button id="bounce">bounce</button>\n<button id="toast">toast</button>\n<button id="modal">modal</button>\n';
+  // Automatic startup dialogs share one queue. Advance only after dismissal.
+  async function showStartupMessages(game) {
+      function seen(key) {
+          try { return localStorage.getItem(key) === "1"; }
+          catch { return false; }
+      }
+      function remember(key) {
+          try { localStorage.setItem(key, "1"); }
+          catch { /* Dismiss for this visit if storage is unavailable. */ }
+      }
+      function closed(element) {
+          return new Promise(resolve => element.addEventListener("close", resolve, { once: true }));
+      }
+
+      if (!game.lastPlayedTs && !seen("parle.rules")) {
+          game.showHelpModal();
+          await closed(game.$game.querySelector("game-modal"));
+          remember("parle.rules");
+      }
+      const messages = Array.from(document.querySelectorAll("dialog[data-announcement]"));
+      messages.sort((a, b) => (Number(b.dataset.priority) || 0) - (Number(a.dataset.priority) || 0));
+      for (const dialog of messages) {
+          const key = "parle.announcement." + dialog.dataset.announcement;
+          if (!dialog.dataset.announcement || !dialog.showModal || seen(key)) continue;
+          const image = dialog.querySelector("img[data-src]");
+          if (image) image.src = image.dataset.src;
+          dialog.addEventListener("keydown", event => event.stopPropagation());
+          dialog.showModal();
+          await closed(dialog);
+          remember(key);
+      }
+  }
+
   Ka.content.querySelector("#help").insertAdjacentHTML("afterend",
       '<button id="open-stats" class="icon" type="button" aria-label="Statistiche" title="Statistiche"><game-icon icon="statistics"></game-icon></button>');
   Ka.content.querySelector("style").textContent += `
@@ -1185,10 +1218,10 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
     <aside id="release" aria-label="Novità">
       <button type="button" id="dismiss-release" aria-label="Chiudi novità">×</button>
       <strong>È arrivato Par-le 2.0!</strong>
-      Parole da 4, 5 o 6 lettere, anche a tema. Puoi scambiare un tentativo con un aiuto.
+      Parole da 4, 5 o 6 lettere, anche a tema. Fino a due aiuti, un punto in meno per ciascuno.
     </aside>`);
   Ka.content.querySelector("game-keyboard").insertAdjacentHTML("beforebegin",
-      '<button id="hint" type="button" aria-haspopup="dialog" disabled>💡 Aiuto</button>');
+      '<div id="clues" role="status"></div><button id="hint" type="button" aria-haspopup="dialog" disabled>💡 Aiuto</button>');
   Ka.content.querySelector("style").textContent += `
     #release {
       background: var(--color-tone-6);
@@ -1205,6 +1238,8 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
       width: 40px; height: 40px; font-size: 24px;
       border: 0; background: transparent; color: inherit;
     }
+    #clues { text-align: center; color: var(--color-tone-1); font: 600 13px/1.5 system-ui; }
+    #clues:empty { display: none; }
     #hint {
       align-self: center; padding: 7px 18px; margin: 0 0 7px;
       border-radius: 20px; border: 1px solid #d4ae4f;
@@ -1239,7 +1274,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                   puzzleId: e.puzzleId,
                   solution: e.solution,
                   gameStatus: e.gameStatus,
-                  hint: null, lastPlayedTs: null
+                  hints: [], lastPlayedTs: null
               }), Da("event", "level_start", {
                   level_name: Fa(e.solution)
               })) : (e.boardState = o.boardState, e.evaluations = o.evaluations, e.rowIndex = o.rowIndex, e.puzzleId = o.puzzleId, e.solution = o.solution, e.dayOffset = calendar.index(e.puzzleId), e.letterEvaluations = Oa(e.boardState, e.evaluations), e.gameStatus = o.gameStatus, e.hardMode = o.hardMode, e.gameStatus !== Qa && (e.canInput = !1), e.restoringFromLocalStorage = !0), e
@@ -1317,14 +1352,14 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                       });
                       if (i || l) {
                           this.updateNextPuzzle();
-                          window.dispatchEvent(new CustomEvent("puzzle-completed", { detail: { puzzleId: this.puzzleId, attempts: l ? this.rowIndex : null } }));
+                          window.dispatchEvent(new CustomEvent("puzzle-completed", { detail: { puzzleId: this.puzzleId, attempts: l ? this.rowIndex : null, hints: this.hints.length } }));
                       }
                   }
               }
           }, {
               key: "addLetter",
               value: function(e) {
-                  if (this.hint?.removed?.includes(e) || this.gameStatus !== Qa || !this.canInput || this.tileIndex >= this.solution.length) return;
+                  if (this.hints.some(h => h.removed?.includes(e)) || this.gameStatus !== Qa || !this.canInput || this.tileIndex >= this.solution.length) return;
                   this.boardState[this.rowIndex] += e;
                   this.$board.querySelectorAll("game-row")[this.rowIndex].setAttribute("letters", this.boardState[this.rowIndex]);
                   this.tileIndex += 1;
@@ -1413,9 +1448,8 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
               key: "connectedCallback",
               value: function() {
                   var e = this;
-                  this.shadowRoot.appendChild(Ka.content.cloneNode(!0)), this.$game = this.shadowRoot.querySelector("#game"), this.$board = this.shadowRoot.querySelector("#board"), this.$keyboard = this.shadowRoot.querySelector("game-keyboard"), this.sizeBoard(), this.lastPlayedTs || setTimeout((function() {
-                      if (!e.$game.querySelector("game-modal").hasAttribute("open")) e.showHelpModal()
-                  }), 100);
+                  this.shadowRoot.appendChild(Ka.content.cloneNode(!0)), this.$game = this.shadowRoot.querySelector("#game"), this.$board = this.shadowRoot.querySelector("#board"), this.$keyboard = this.shadowRoot.querySelector("game-keyboard"), this.sizeBoard();
+                  this.startupDone = showStartupMessages(this);
                   var statsButton = this.shadowRoot.getElementById("open-stats");
                   statsButton.addEventListener("click", this.showStatsModal.bind(this));
                   statsButton.addEventListener("keydown", function(event) {
@@ -1436,14 +1470,15 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                       var s = document.createElement("game-row");
                       s.setAttribute("letters", this.boardState[a]), s.setAttribute("length", this.solution.length), this.evaluations[a] && (s.evaluation = this.evaluations[a]), this.$board.appendChild(s)
                   }
-                  window.Hint.mount(this, za().hint, ja);
+                  window.Hint.mount(this, za().hints, ja);
                   this.$game.addEventListener("game-key-press", (function(a) {
                       var s = a.detail.key;
                       "←" === s || "Backspace" === s ? e.removeLetter() : "↵" === s || "Enter" === s ? e.submitGuess() : Ga.includes(s.toLowerCase()) && e.addLetter(s.toLowerCase())
                   })), this.$game.addEventListener("game-last-tile-revealed-in-row", (function(a) {
-                      e.$keyboard.letterEvaluations = window.Hint.keys(e), e.rowIndex < 6 && (e.canInput = !0);
+                      e.canInput = e.gameStatus === Qa;
+                      window.Hint.render(e);
                       var s = e.$board.querySelectorAll("game-row")[e.rowIndex - 1];
-                      (a.path || a.composedPath && a.composedPath()).includes(s) && ([Za, es].includes(e.gameStatus) && (e.restoringFromLocalStorage ? e.showStatsModal() : (e.gameStatus === Za && (s.setAttribute("win", ""), e.addToast(as[e.rowIndex - 1], 2e3)), e.gameStatus === es && e.addToast(e.solution.toUpperCase(), 1 / 0), setTimeout((function() {
+                      (a.path || a.composedPath && a.composedPath()).includes(s) && ([Za, es].includes(e.gameStatus) && (e.restoringFromLocalStorage ? e.startupDone.then(() => e.showStatsModal()) : (e.gameStatus === Za && (s.setAttribute("win", ""), e.addToast(as[e.rowIndex - 1], 2e3)), e.gameStatus === es && e.addToast(e.solution.toUpperCase(), 1 / 0), setTimeout((function() {
                           e.showStatsModal()
                       }), 2500))), e.restoringFromLocalStorage = !1)
                   })), this.shadowRoot.addEventListener("game-setting-change", (function(a) {
@@ -1529,6 +1564,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                   content.classList.remove("closing");
                   e.removeAttribute("open");
                   e.replaceChildren();
+                  e.dispatchEvent(new Event("close"));
               });
           }
       }]), t
@@ -1625,9 +1661,8 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
       };
       var attempts = game.gameStatus === Za ? game.rowIndex : "X";
       var header = "Par-le in squadra n°" + game.dayOffset + " " + attempts + "/6" + (game.hardMode ? "*" : "");
-      if (game.hint) header += " 💡";
-      var grid = game.evaluations.slice(0, game.rowIndex).map((row, i) =>
-          i === game.hint?.row ? window.Hint.share(game) :
+      if (game.hints.length) header += " " + "💡".repeat(game.hints.length);
+      var grid = game.evaluations.slice(0, game.rowIndex).filter(Boolean).map(row =>
           row.map(tile => colors[tile] || "").join("")).join("\n");
       return header + "\n\n" + grid.trimEnd();
   }
@@ -1741,6 +1776,17 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                   }));
                   if (!this.hasAttribute("completed")) return;
 
+                  const game = this.gameApp;
+                  const cost = game.hints.length;
+                  const base = game.gameStatus === Za ? 7 - game.rowIndex : 0;
+                  const total = Math.max(0, base - cost);
+                  const score = document.createElement("p");
+                  score.id = "score-summary";
+                  score.style.cssText = "text-align:center;font-weight:600;line-height:1.5";
+                  score.textContent = (game.gameStatus === Za ? game.rowIndex + (game.rowIndex === 1 ? " tentativo" : " tentativi") : "Non risolta")
+                      + (cost ? " · " + cost + (cost === 1 ? " aiuto" : " aiuti") : "")
+                      + " · " + total + (total === 1 ? " punto" : " punti");
+                  this.shadowRoot.querySelector(".next-puzzle").before(score);
                   var report = this.shadowRoot.querySelector(".report-word");
                   var issue = new URL("https://github.com/marco-svitol/wordle-team-it/issues/new");
                   issue.searchParams.set("title", "Segnalazione parola – partita n°" + this.gameApp.dayOffset);
@@ -1849,7 +1895,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   }(c(HTMLElement));
   customElements.define("game-switch", bs);
   var fs = document.createElement("template");
-  fs.innerHTML = '\n  <style>\n  .instructions {\n    font-size: 14px;\n    color: var(--color-tone-1)\n  }\n\n  .examples {\n    border-bottom: 1px solid var(--color-tone-4);\n    border-top: 1px solid var(--color-tone-4);\n  }\n\n  .example {\n    margin-top: 24px;\n    margin-bottom: 24px;\n  }\n\n  game-tile {\n    width: 40px;\n    height: 40px;\n  }\n\n  :host([page]) section {\n    padding: 16px;\n    padding-top: 0px;\n  }\n\n  </style>\n  <section>\n    <div class="instructions">\n      <p>Indovina una <strong>parola italiana</strong> di 4, 5 o 6 lettere in 6 tentativi.</p><p>💡 Dopo la prima parola puoi spendere un tentativo per scoprire una posizione o eliminare lettere. Un solo aiuto, esclusa la modalità difficile. L’ultimo tentativo e l’ultima posizione spettano a te.</p>\n      <p>Con <strong>Squadra</strong> puoi confrontare i risultati con amici e familiari.</p>\n      <p>Dopo ogni tentativo, i colori delle tessere cambieranno per mostrarti quanto vicino sei andato ad indovinare la parola.</p>\n      <div class="examples">\n        <div class="example">\n          <div class="row">\n            <game-tile letter="b" evaluation="correct" reveal></game-tile>\n            <game-tile letter="u"></game-tile>\n            <game-tile letter="f"></game-tile>\n            <game-tile letter="f"></game-tile>\n            <game-tile letter="a"></game-tile>\n          </div>\n          <p>La lettera <strong>B</strong> è nella parola ed è nel posto giusto.</p>\n        </div>\n        <div class="example">\n          <div class="row">\n            <game-tile letter="p"></game-tile>\n            <game-tile letter="o"></game-tile>\n            <game-tile letter="r" evaluation="present" reveal></game-tile>\n            <game-tile letter="t"></game-tile>\n            <game-tile letter="o"></game-tile>\n          </div>\n          <p>La lettera <strong>R</strong> è nella parola ma nel posto sbagliato.</p>\n        </div>\n        <div class="example">\n          <div class="row">\n            <game-tile letter="v"></game-tile>\n            <game-tile letter="a"></game-tile>\n            <game-tile letter="g"></game-tile>\n            <game-tile letter="h" evaluation="absent" reveal></game-tile>\n            <game-tile letter="i"></game-tile>\n          </div>\n          <p>La lettera <strong>H</strong> non è nella parola.</p>\n        </div>\n      </div>\n      <p><strong>Una nuova parola ogni giorno!</strong></p>\n    </div>\n  </section>\n';
+  fs.innerHTML = '\n  <style>\n  .instructions {\n    font-size: 14px;\n    color: var(--color-tone-1)\n  }\n\n  .examples {\n    border-bottom: 1px solid var(--color-tone-4);\n    border-top: 1px solid var(--color-tone-4);\n  }\n\n  .example {\n    margin-top: 24px;\n    margin-bottom: 24px;\n  }\n\n  game-tile {\n    width: 40px;\n    height: 40px;\n  }\n\n  :host([page]) section {\n    padding: 16px;\n    padding-top: 0px;\n  }\n\n  </style>\n  <section>\n    <div class="instructions">\n      <p>Indovina una <strong>parola italiana</strong> di 4, 5 o 6 lettere in 6 tentativi.</p><p>💡 Dopo la prima parola puoi chiedere fino a due aiuti per scoprire una posizione o eliminare lettere. Gioca una parola tra un aiuto e il successivo. Ogni aiuto costa un punto, con un minimo di zero punti. Conservi tutti e sei i tentativi. Gli aiuti sono disattivati in modalità difficile.</p>\n      <p>Con <strong>Squadra</strong> puoi confrontare i risultati con amici e familiari.</p>\n      <p>Dopo ogni tentativo, i colori delle tessere cambieranno per mostrarti quanto vicino sei andato ad indovinare la parola.</p>\n      <div class="examples">\n        <div class="example">\n          <div class="row">\n            <game-tile letter="b" evaluation="correct" reveal></game-tile>\n            <game-tile letter="u"></game-tile>\n            <game-tile letter="f"></game-tile>\n            <game-tile letter="f"></game-tile>\n            <game-tile letter="a"></game-tile>\n          </div>\n          <p>La lettera <strong>B</strong> è nella parola ed è nel posto giusto.</p>\n        </div>\n        <div class="example">\n          <div class="row">\n            <game-tile letter="p"></game-tile>\n            <game-tile letter="o"></game-tile>\n            <game-tile letter="r" evaluation="present" reveal></game-tile>\n            <game-tile letter="t"></game-tile>\n            <game-tile letter="o"></game-tile>\n          </div>\n          <p>La lettera <strong>R</strong> è nella parola ma nel posto sbagliato.</p>\n        </div>\n        <div class="example">\n          <div class="row">\n            <game-tile letter="v"></game-tile>\n            <game-tile letter="a"></game-tile>\n            <game-tile letter="g"></game-tile>\n            <game-tile letter="h" evaluation="absent" reveal></game-tile>\n            <game-tile letter="i"></game-tile>\n          </div>\n          <p>La lettera <strong>H</strong> non è nella parola.</p>\n        </div>\n      </div>\n      <p><strong>Una nuova parola ogni giorno!</strong></p>\n    </div>\n  </section>\n';
   var helpInformation = document.createElement("template");
   helpInformation.innerHTML = `
   <style>

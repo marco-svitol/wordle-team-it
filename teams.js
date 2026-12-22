@@ -244,7 +244,7 @@
   function completedResult(puzzleId) {
     if (game.puzzleId !== puzzleId || !["WIN", "FAIL"].includes(game.gameStatus) ||
         stats.blocksTeamBackfill(localStorage, puzzleId)) return null;
-    return { puzzleId, attempts: game.gameStatus === "WIN" ? game.rowIndex : null };
+    return { puzzleId, attempts: game.gameStatus === "WIN" ? game.rowIndex : null, hints: game.hints?.length ?? 0 };
   }
   function inviteActions(team) {
     var actions = document.createElement("div");
@@ -307,6 +307,13 @@
     var actions = document.createElement("div");
     actions.className = "actions";
     section.appendChild(actions);
+    if (window.TeamBoard && team.announcements) {
+      const board = document.createElement("button");
+      board.className = "board-open";
+      board.textContent = team.owner ? "Gestisci annunci" : "Bacheca";
+      board.onclick = () => window.TeamBoard.open(team, api);
+      actions.appendChild(board);
+    }
     actions.appendChild(inviteActions(team));
     var leave = document.createElement("button");
     leave.className = "leave-team";
@@ -410,7 +417,7 @@
     var legend = document.createElement("details");
     legend.className = "points-legend";
     legend.innerHTML = "<summary>Legenda dei punti</summary>"
-      + "<p>Una soluzione in 1, 2, 3, 4, 5 o 6 mosse vale rispettivamente 6, 5, 4, 3, 2 o 1 punto. Una sfida non risolta vale 0 punti.</p>"
+      + "<p>Una soluzione in 1, 2, 3, 4, 5 o 6 mosse vale rispettivamente 6, 5, 4, 3, 2 o 1 punto. Ogni aiuto costa 1 punto, fino a due aiuti. Il minimo è zero. Una sfida non risolta vale 0 punti.</p>"
       + "<p>La settimana va da lunedì a domenica. La classifica di sempre conta i punti guadagnati da quando ciascun giocatore fa parte della squadra.</p>";
     standings.appendChild(legend);
 
@@ -491,9 +498,9 @@
       + (allTimeRank ? " · " + allTimeRank + "º di sempre. " : ". ") + comment);
     return position;
   }
-  function resultLabel(attempts) {
+  function resultLabel(attempts, hints) {
     if (attempts === null) return "Non risolto";
-    return attempts === 1 ? "1 mossa" : attempts + " mosse";
+    return (attempts === 1 ? "1 mossa" : attempts + " mosse") + (hints ? " · " + hints + (hints === 1 ? " aiuto" : " aiuti") : "");
   }
   function standingsTable(members, title, pointsHeading, puzzleId, local, localStatus) {
     var table = document.createElement("table");
@@ -510,10 +517,10 @@
       var last = member.lastResult;
       var noteText;
       if (member.isYou && local && last?.puzzleId !== puzzleId) {
-        result.textContent = resultLabel(local.attempts);
+        result.textContent = resultLabel(local.attempts, local.hints);
         noteText = localStatus;
       } else if (last) {
-        result.textContent = resultLabel(last.attempts) + " (" + last.points + (last.points === 1 ? " punto)" : " punti)");
+        result.textContent = resultLabel(last.attempts, last.hints) + " (" + last.points + (last.points === 1 ? " punto)" : " punti)");
         if (last.puzzleId !== puzzleId) {
           noteText = member.played ? "Esito di questa sfida nascosto" : "Non ha giocato questa sfida";
         }
@@ -627,8 +634,14 @@
     if (opening) opening.then(openTeams);
     else openTeams();
   });
-  if (sessionStorage.getItem(invitationKey)) openTeams();
-  else if (deviceKey) refresh().then(function () {
-    if (memberships.length && !dialog.open) game.showStatsModal();
-  }).catch(function (error) { show(message(error)); });
+  if (sessionStorage.getItem(invitationKey)) game.startupDone.then(openTeams);
+  else if (deviceKey) {
+    // Membership loads alongside the rules. Restored results also wait for this queue.
+    game.startupDone = Promise.all([game.startupDone, refresh()]).then(async function () {
+      const team = memberships[0];
+      if (!team || dialog.open || game.tileIndex) return;
+      if (window.TeamBoard && team.announcements) await window.TeamBoard.unread(team, api);
+      if (!dialog.open && !game.tileIndex) game.showStatsModal();
+    }).catch(function (error) { show(message(error)); });
+  }
 })();
