@@ -22,7 +22,25 @@ async function check() {
     assert.equal((await handler(undefined, now)).jsonBody.word, "prato");
     assert.deepEqual((await handler("2027-01", now)).jsonBody, [{ puzzleId: "2027-01-01", word: "mare" }]);
     assert.equal((await handler(undefined, now + 2 * 86400000)).status, 503);
-    console.log("Azurite import, daily and archive OK");
+    const { configuration, enable, extend } = require("../dist/rotation-store.js");
+    const { index, idAt } = require("../../calendar.js");
+    const previous = Array.from({length:index("2027-01-01")}, (_,i)=>({
+      partitionKey:idAt(i).slice(0,7),rowKey:idAt(i),word:"casa"
+    }));
+    await publish(table, previous);
+    // Complete January with synthetic records before enabling the monthly timer.
+    await publish(table, Array.from({length:28}, (_,i)=>({
+      partitionKey:"2027-01",rowKey:idAt(index("2027-01-04")+i),word:"casa"
+    })));
+    const words = [4,5,6].flatMap(n => Array.from({length:50},(_,i)=>
+      "x".repeat(n-2)+String.fromCharCode(97+Math.floor(i/26),97+i%26)));
+    const config = configuration({words,themes:{"02":words.slice(40,65)}}, "2027-01-31");
+    await enable(table,config);
+    assert.equal(await extend(table,"2026-02-01"),"2027-02-28");
+    assert.equal(await extend(table,"2026-02-01"),"2027-02-28");
+    assert.equal((await handler("2027-02",Date.parse("2027-03-01T10:00:00Z"))).jsonBody.length,28);
+    assert.equal((await handler("rotation-v1",now)).status,400);
+    console.log("Azurite import, daily, archive and rotation OK");
   } finally {
     await table.deleteTable();
   }

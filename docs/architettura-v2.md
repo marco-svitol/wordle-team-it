@@ -6,7 +6,7 @@ Riferimento progettuale del 13 dicembre 2026. La data di rilascio resta da scegl
 
 Tutti ricevono la stessa parola di 4, 5 o 6 lettere per la giornata di Roma. Restano sei tentativi. Una vittoria vale max(0, 7 − tentativi − aiuti). Una sconfitta vale zero. La lunghezza non modifica il punteggio. Restano le classifiche settimanale e generale, con le regole attuali di parità e visibilità.
 
-Il calendario privato integra stagioni, festività italiane fisse e mobili e giornate senza tema. La selezione editoriale deve privilegiare termini comuni, limitare ripetizioni e famiglie troppo simili e verificare che ogni soluzione sia un tentativo ammesso. La distribuzione 18,46% / 61,54% / 20% e le 7.000–9.000 soluzioni sono ipotesi da validare. La prima lunghezza che esaurisce le parole disponibili determina la durata senza ripetizioni.
+Il calendario privato integra stagioni, festività italiane fisse e mobili e giornate senza tema. La selezione editoriale deve privilegiare termini comuni, limitare ripetizioni e famiglie troppo simili e verificare che ogni soluzione sia un tentativo ammesso. La distribuzione annua obiettivo è 25% / 55% / 20%. Circa il 30% delle date è riservato a ricorrenze e stagioni. Una soluzione può tornare dal sesto anniversario civile, con il 29 febbraio spostato al 1° marzo negli anni senza bisestile. La sequenza viene rimescolata progressivamente. La Function estende la copertura mensile in anticipo dopo l’attivazione esplicita nella tabella privata.
 
 ## Dizionari
 

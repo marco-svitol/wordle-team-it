@@ -5,7 +5,7 @@ import { tableClient } from "./table-store";
 const calendar = require("./calendar.js") as { puzzleId(now: number): string };
 type Entry = { puzzleId: string; word: string };
 let client: TableClient | undefined;
-function storage() {
+export function storage() {
   const name = process.env.WORDLE_DAILY_TABLE_NAME;
   if (!name || name === process.env.WORDLE_TABLE_NAME) throw new Error("Missing calendar");
   return client ??= tableClient(name);

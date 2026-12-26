@@ -34,6 +34,7 @@ i contributi originali di Par-le in squadra.
 Il puzzle cambia a mezzanotte di Europe/Rome. Una partita iniziata
 conserva il proprio giorno anche dopo mezzanotte, fino al completamento.
 La versione 2.0 usa parole di 4, 5 o 6 lettere, sei tentativi e fino a due aiuti. Ogni aiuto costa un punto, con un minimo di zero punti.
+La rotazione automatica rispetta sei anni civili tra soluzioni identiche. Il timer richiede l’attivazione esplicita con il catalogo privato.
 Il [progetto](docs/architettura-v2.md) e il [runbook](docs/calendario-v2.md) descrivono dizionari, licenze e preparazione del calendario privato.
 I profili e le squadre restano invariati.
 

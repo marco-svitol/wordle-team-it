@@ -27,7 +27,7 @@ function element() {
 }
 
 async function start({ href = "https://game.example/", saved = new Map(), session = new Map(), completed = null, published = false } = {}) {
-  const requests = [], dialog = element(), button = element();
+  const requests = [], dialog = element();
   const storage = map => ({
     getItem: key => map.get(key) ?? null,
     setItem: (key, value) => map.set(key, value),
@@ -50,7 +50,7 @@ async function start({ href = "https://game.example/", saved = new Map(), sessio
     shadowRoot: element(),
     showStatsModal() { events.get("game-results-opened")({ detail: { stats } }); },
   };
-  let created = false;
+  const button = game.shadowRoot.querySelector(".team-open");
   let team = saved.has(deviceStorageKey) ? { id: "team", nickname: "Bruno", name: "Amici" } : null;
   let visibleUrl = href;
   dialog.showModal = () => { dialog.open = true; };
@@ -65,7 +65,6 @@ async function start({ href = "https://game.example/", saved = new Map(), sessio
       body: { appendChild() {} },
       createElement(tag) {
         if (tag === "dialog") return dialog;
-        if (tag === "button" && !created) { created = true; return button; }
         return element();
       },
       querySelector: () => game,
