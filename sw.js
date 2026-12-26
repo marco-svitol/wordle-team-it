@@ -3,8 +3,8 @@ const prefix = "parle-v2-" + self.registration.scope + "-";
 const version = prefix + "BUILD_ID";
 const assets = [
   "index.html", "config.js", "start.js", "hint.js", "wordle-it.js", "calendar.js", "solutions.js",
-  "teams.css", "bacheca.js", "teams.js", "statistics.js", "pending.js", "manifest.json",
-  "guesses/4.txt", "guesses/5.txt", "guesses/6.txt",
+  "editoriale.css", "teams.css", "bacheca.js", "teams.js", "statistics.js", "pending.js", "manifest.json",
+  "fonts/dm-sans.woff2", "fonts/fraunces.woff2", "guesses/4.txt", "guesses/5.txt", "guesses/6.txt",
 ].map(path => new URL(path, self.registration.scope).href);
 
 self.addEventListener("install", event => {

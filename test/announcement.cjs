@@ -1,7 +1,7 @@
 // Run from the repository root with Playwright and Chromium available.
 const assert = require("node:assert/strict");
 const calendar = require("../calendar.js");
-const { chromium } = require("playwright");
+const { chromium } = require("playwright-core");
 const fs = require("node:fs");
 const path = require("node:path");
 

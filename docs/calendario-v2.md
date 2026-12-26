@@ -62,3 +62,14 @@ Per il test mobile installare playwright-core 1.66 in un percorso temporaneo di 
 CHROMIUM=/usr/bin/chromium NODE_PATH=/percorso/node_modules node test/offline.cjs
 node api/scripts/check-azurite.cjs
 ```
+
+## Checklist operativa per il rilascio Editoriale
+
+- [ ] Confermare la data italiana di passaggio. Controllare calendario e distribuzione 4/5/6 per quella data. Validare il file privato, conservarlo fuori da Git e non rigenerarlo dopo l’importazione.
+- [ ] Salvare gli SHA pubblicati di API e Pages prima del rilascio. Verificare un backup privato del profilo amministratore.
+- [ ] In wordle-team-it-infra integrare la PR #5 su feature/initial-commit. Avviare Terraform beta su quel ramo con plan. Verificare il piano, che WordleTeamsV1 e i dati esistenti siano preservati e che non siano previste rimozioni inattese. Avviare apply sullo stesso commit. Il workflow ricalcola il piano. Verificare la tabella e la configurazione della Function.
+- [ ] Eseguire l’importazione descritta sopra con una sessione Azure CLI autorizzata. Verificare account e copertura delle date, inclusa la giornata corrente. Se l’importazione fallisce fermarsi prima del deploy.
+- [ ] Integrare la PR #21 in wordle-team-it su feature/initial-commit. Avviare API beta da quel ramo. Verificare data, lunghezza e disponibilità di daily, archivio senza date future o odierne e lettura delle classifiche. Non registrare risposte con le parole nei log.
+- [ ] Alla data stabilita, eseguire Frontend Pages sullo stesso commit. Controllare aggiornamento cache, partite, inviti, bacheca, backup, amministratore e punteggi. Se serve un rollback seguire le indicazioni sopra. Il backend conserva i campi usati dal frontend precedente.
+
+I test browser richiedono playwright-core con Chromium. Eseguire test/editoriale.cjs e test/offline.cjs con CHROMIUM, test/announcement.cjs e test/bacheca.cjs con CHROMIUM_PATH. Per la bacheca compilare prima la API.

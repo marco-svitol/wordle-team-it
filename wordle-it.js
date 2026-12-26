@@ -252,7 +252,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
               this._evaluation = e, this.$tiles && this.$tiles.forEach((function(e, s) {
                   e.setAttribute("evaluation", a._evaluation[s]), setTimeout((function() {
                       e.setAttribute("reveal", "")
-                  }), 300 * s)
+                  }), document.body.classList.contains("reduce-motion") ? 0 : 155 * s)
               }))
           }
       }, {
@@ -266,7 +266,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                           t = e._letters[a];
                       (t && s.setAttribute("letter", t), e._evaluation[a]) && (s.setAttribute("evaluation", e._evaluation[a]), setTimeout((function() {
                           s.setAttribute("reveal", "")
-                      }), 100 * a));
+                      }), document.body.classList.contains("reduce-motion") ? 0 : 100 * a));
                       a === e._length - 1 && (s.last = !0), e.$row.appendChild(s)
                   }, s = 0; s < this._length; s++) a(s);
               this.$tiles = this.shadowRoot.querySelectorAll("game-tile"), this.addEventListener("animationend", (function(a) {
@@ -326,16 +326,21 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
               s(this, t), r(p(e = a.call(this)), "isDarkTheme", !1), r(p(e), "isColorBlindTheme", !1), e.attachShadow({
                   mode: "open"
               });
-              var o = JSON.parse(window.localStorage.getItem(j)),
-                  n = window.matchMedia("(prefers-color-scheme: dark)").matches,
+              var n = window.matchMedia("(prefers-color-scheme: dark)"),
                   i = JSON.parse(window.localStorage.getItem(S));
-              return !0 === o || !1 === o ? e.setDarkTheme(o) : n && e.setDarkTheme(!0), !0 !== i && !1 !== i || e.setColorBlindTheme(i), e
+              const syncTheme = () => {
+                  const value = JSON.parse(localStorage.getItem(j));
+                  e.setDarkTheme(typeof value === "boolean" ? value : n.matches);
+              };
+              n.addEventListener("change", syncTheme);
+              window.addEventListener("parle-theme", syncTheme);
+              return syncTheme(), !0 !== i && !1 !== i || e.setColorBlindTheme(i), e
           }
           return o(t, [{
               key: "setDarkTheme",
               value: function(e) {
                   var a = document.querySelector("body");
-                  e && !a.classList.contains("nightmode") ? a.classList.add("nightmode") : a.classList.remove("nightmode"), this.isDarkTheme = e, window.localStorage.setItem(j, JSON.stringify(e))
+                  a.classList.toggle("nightmode", e), this.isDarkTheme = e
               }
           }, {
               key: "setColorBlindTheme",
@@ -942,10 +947,16 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
       </div>
       <div class="setting">
         <div class="text">
-          <div class="title">Tema nero</div>
+          <div class="title">Tema</div>
         </div>
         <div class="control">
-          <game-switch id="dark-theme" name="dark-theme"></game-switch>
+          <select aria-label="Tema" id="dark-theme"><option value="system">Sistema</option><option value="false">Chiaro</option><option value="true">Scuro</option></select>
+        </div>
+      </div>
+      <div class="setting">
+        <div class="title">Rotazione caselle</div>
+        <div class="control">
+          <select aria-label="Rotazione caselle" id="motion"><option value="system">Sistema</option><option value="on">Attiva</option><option value="off">Disattiva</option></select>
         </div>
       </div>
       <div class="setting">
@@ -979,6 +990,14 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
     <div id="build-info"></div>
   </div>
   `;
+  Sa.content.querySelector("style").textContent += "select{font:inherit;color:inherit;background:var(--color-tone-6);padding:8px;border:0;border-radius:5px}";
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  function syncMotion() {
+      const mode = localStorage.getItem("parle.motion") || "system";
+      document.body.classList.toggle("reduce-motion",mode === "off" || (mode === "system" && reduced.matches));
+  }
+  reduced.addEventListener("change",syncMotion);
+  syncMotion();
   var _a = function(e) {
       n(t, e);
       var a = h(t);
@@ -1077,7 +1096,21 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
           key: "render",
           value: function() {
               var e = document.querySelector("body");
-              e.classList.contains("nightmode") && this.shadowRoot.querySelector("#dark-theme").setAttribute("checked", ""), e.classList.contains("colorblind") && this.shadowRoot.querySelector("#color-blind-theme").setAttribute("checked", "");
+              const theme = this.shadowRoot.getElementById("dark-theme");
+              theme.value = localStorage.getItem(j) || "system";
+              theme.onchange = () => {
+                  if (theme.value === "system") localStorage.removeItem(j);
+                  else localStorage.setItem(j, theme.value);
+                  window.dispatchEvent(new Event("parle-theme"));
+              };
+              const motion = this.shadowRoot.getElementById("motion");
+              motion.value = localStorage.getItem("parle.motion") || "system";
+              motion.onchange = () => { localStorage.setItem("parle.motion",motion.value); syncMotion(); };
+              e.classList.contains("colorblind") && this.shadowRoot.querySelector("#color-blind-theme").setAttribute("checked", "");
+              if (!this.shadowRoot.querySelector(".word-archive")) {
+                  this.shadowRoot.querySelector(".setting-disclosure").after(helpInformation.content.cloneNode(true));
+                  setupWordArchive(this.shadowRoot,this.gameApp);
+              }
               var a = za();
               a.hardMode && this.shadowRoot.querySelector("#hard-mode").setAttribute("checked", ""), a.hardMode || "IN_PROGRESS" !== a.gameStatus || 0 === a.rowIndex || (this.shadowRoot.querySelector("#hard-mode").removeAttribute("checked"), this.shadowRoot.querySelector("#hard-mode").setAttribute("disabled", ""))
           }
@@ -1218,7 +1251,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
     <aside id="release" aria-label="Novità">
       <button type="button" id="dismiss-release" aria-label="Chiudi novità">×</button>
       <strong>È arrivato Par-le 2.0!</strong>
-      Parole da 4, 5 o 6 lettere, anche a tema. Fino a due aiuti, un punto in meno per ciascuno.
+      Parole da 4, 5 o 6 lettere, anche a tema. Fino a due aiuti, un punto in meno per ciascuno. Nuovo Campionato settimanale.
     </aside>`);
   Ka.content.querySelector("game-keyboard").insertAdjacentHTML("beforebegin",
       '<div id="clues" role="status"></div><button id="hint" type="button" aria-haspopup="dialog" disabled>💡 Aiuto</button>');
@@ -1251,6 +1284,46 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
       #release { font-size: 12px; padding: 5px 8px; }
       #release strong { display: inline; }
     }
+  `;
+  // La navigazione usa i componenti originali per conservare sessione e statistiche.
+  const layout = Ka.content;
+  layout.querySelector("header .title").innerHTML = 'Par-le<small id="daily-date"></small>';
+  const dock = document.createElement("nav");
+  dock.setAttribute("aria-label", "Par-le");
+  layout.querySelector("game-keyboard").after(dock);
+  for (const [id,label,path] of [
+    ["play","Gioca","M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z"],
+    ["rankings","Classifica","M7 3h10v6a5 5 0 0 1-10 0z M7 5H3q0 6 5 6 M17 5h4q0 6-5 6 M12 14v6 M8 21h8"],
+    ["squad","Squadra","M10 12a4 4 0 1 0-.01 0M3 21a7 6 0 0 1 14 0 M16 5q7 3 0 7 M18 15q4 1 4 6"],
+    ["open-stats","Statistiche","M5 20V10 M12 20V4 M19 20v-7"],
+    ["settings","Altro","M4 6h16M4 12h16M4 18h16"]
+  ]) {
+    const item = layout.getElementById(id) || document.createElement("button");
+    item.id = id;
+    item.className = id === "squad" ? "team-open" : "";
+    item.type = "button";
+    item.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'+label;
+    dock.append(item);
+  }
+  layout.querySelector("style").textContent += `
+    #game {height:100dvh; box-sizing:border-box; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+    header {position:relative;flex:none;height:clamp(54px,12dvh,108px);justify-content:center;margin:0 6%}
+    header .menu:first-child {position:absolute;right:0}
+    header .title {font:600 clamp(28px,5.6dvh,52px)/1 Book,Georgia,serif;letter-spacing:-.07em;text-transform:none}
+    #daily-date {display:block;margin-top:6px;letter-spacing:.12em;font:650 clamp(9px,1.35dvh,12px) DM,sans-serif; text-transform:uppercase}
+    #board-container {min-height:0; flex:1}
+    game-keyboard {flex:none}
+    #hint {color:var(--color-tone-7);background:var(--color-tone-1);border:0;border-radius:5px;font:700 14px DM,sans-serif}
+    nav {display:flex;flex:none;height:clamp(48px,8.5dvh,72px);border-top:1px solid var(--color-tone-4);align-items:center;padding:0 2%}
+    nav button {flex:1;min-width:0;background:none;color:var(--color-tone-1);border:0;display:grid;place-items:center;gap:3px;height:86%;cursor:pointer;padding:0;font:650 clamp(10px,2.7vw,12px) DM,sans-serif}
+    nav svg {height:21px;width:21px}
+    nav button:hover,nav #play {background:var(--color-tone-6);border-radius:5px}
+    @media(max-height:570px){header{height:44px}header .title{font-size:22px}#daily-date{margin-top:2px}#clues{font-size:10px}}
+  `;
+  k.content.querySelector("style").textContent += `
+    .tile {border-radius:4px;font:800 clamp(16px,min(7vw,3.8dvh),32px)/1 Book,Georgia,serif}
+    .tile[data-state=present]{color:var(--gold-ink)}
+    .tile[data-animation]{animation-duration:var(--tile-duration,250ms)}
   `;
   var Qa = "IN_PROGRESS",
       Za = "WIN",
@@ -1430,6 +1503,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                       a.gameApp = this;
                       e.replaceChildren(a);
                   }
+                  a.removeAttribute("personal");
                   e.shadowRoot.querySelector(".content").classList.remove("closing");
                   e.setAttribute("open", "");
                   this.updateNextPuzzle();
@@ -1449,9 +1523,19 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
               value: function() {
                   var e = this;
                   this.shadowRoot.appendChild(Ka.content.cloneNode(!0)), this.$game = this.shadowRoot.querySelector("#game"), this.$board = this.shadowRoot.querySelector("#board"), this.$keyboard = this.shadowRoot.querySelector("game-keyboard"), this.sizeBoard();
+                  this.shadowRoot.getElementById("daily-date").textContent =
+                      new Date(this.puzzleId + "T12:00:00Z").toLocaleDateString("it-IT", { weekday:"long", day:"numeric", month:"long", timeZone:"Europe/Rome" }) + " · N° " + this.dayOffset;
+                  this.shadowRoot.getElementById("play").onclick = () => {
+                      if (this.gameStatus !== Qa) this.showStatsModal();
+                      else this.shadowRoot.activeElement?.blur();
+                  };
                   this.startupDone = showStartupMessages(this);
                   var statsButton = this.shadowRoot.getElementById("open-stats");
-                  statsButton.addEventListener("click", this.showStatsModal.bind(this));
+                  statsButton.addEventListener("click", () => {
+                      const stats = this.showStatsModal();
+                      stats.setAttribute("personal", "");
+                      stats.shadowRoot.querySelector(".personal-statistics").open = true;
+                  });
                   statsButton.addEventListener("keydown", function(event) {
                       if (event.key === "Enter") event.stopPropagation();
                   });
@@ -1572,6 +1656,11 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   customElements.define("game-modal", os);
   var rs = document.createElement("template");
   rs.innerHTML = "\n  <style>\n  :host {\n    height: var(--keyboard-height);\n  }\n  #keyboard {\n    margin: 0 8px;\n    user-select: none;\n  }\n  \n  .row {\n    display: flex;\n    width: 100%;\n    margin: 0 auto 8px;\n    /* https://stackoverflow.com/questions/46167604/ios-html-disable-double-tap-to-zoom */\n    touch-action: manipulation;\n  }\n  \n  button {\n    font-family: inherit;\n    font-weight: bold;\n    border: 0;\n    padding: 0;\n    margin: 0 6px 0 0;\n    height: 58px;\n    border-radius: 4px;\n    cursor: pointer;\n    user-select: none;\n    background-color: var(--key-bg);\n    color: var(--key-text-color);\n    flex: 1;\n    display: flex;\n    justify-content: center;\n    align-items: center;\n    text-transform: uppercase;\n    -webkit-tap-highlight-color: rgba(0,0,0,0.3);\n  }\n\n  button:focus {\n    outline: none;\n  }\n\n  button.fade {\n    transition: background-color 0.1s ease, color 0.1s ease;\n  }\n  \n  button:last-of-type {\n    margin: 0;\n  }\n  \n  .half {\n    flex: 0.5;\n  }\n  \n  .one {\n    flex: 1;\n  }\n\n  .one-and-a-half {\n    flex: 1.5;\n    font-size: 12px;\n  }\n  \n  .two {\n    flex: 2;\n  }\n\n  button[data-state='correct'] {\n    background-color: var(--key-bg-correct);\n    color: var(--key-evaluated-text-color);\n  }\n\n  button[data-state='present'] {\n    background-color: var(--key-bg-present);\n    color: var(--key-evaluated-text-color);\n  }\n\n  button[data-state='absent'] {\n    background-color: var(--key-bg-absent);\n    color: var(--key-evaluated-text-color);\n  }\n\n  </style>\n  <div id=\"keyboard\"></div>\n";
+  rs.content.querySelector("style").textContent += `
+    button {height:var(--key-height);font:800 clamp(13px,3.7vw,18px) DM,sans-serif;margin-right:4px}
+    button[data-state=present]{color:var(--gold-ink)}
+    .row {margin-bottom:6px}
+  `;
   var ns = document.createElement("template");
   ns.innerHTML = "\n  <button>key</button>\n";
   var is = document.createElement("template");
@@ -1615,7 +1704,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                       var s = a.target.closest("button");
                       s && e.$keyboard.contains(s) && e.dispatchKeyPressEvent(s.dataset.key)
                   })), window.addEventListener("keydown", (function(a) {
-                      if (!a.repeat && !document.querySelector("dialog[open]") && !a.composedPath()[0]?.matches?.("#hint, #dismiss-release") &&
+                      if (!a.repeat && !document.querySelector("dialog[open]") && !a.composedPath()[0]?.matches?.("#hint, #dismiss-release, nav button, #help") &&
                           !e.getRootNode().querySelector("game-modal[open], game-page[open]")) {
                           var s = a.key,
                               t = a.metaKey,
@@ -1652,7 +1741,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
       }(c(HTMLElement));
 
   function formatResult(game) {
-      var darkTheme = JSON.parse(localStorage.getItem(j));
+      var darkTheme = document.body.classList.contains("nightmode");
       var highContrast = JSON.parse(localStorage.getItem(S));
       var colors = {
           [Ia]: highContrast ? "🟧" : "🟩",
@@ -1708,6 +1797,9 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
     #stats-title { max-width: calc(100% - 48px); overflow-wrap: anywhere; }
     #team-membership { text-align: center; margin: 0 0 12px; }
     .personal-statistics { width: 100%; }
+    :host([personal]) .score-panel {display:none}
+    :host([personal]) .personal-statistics summary {display:none}
+    #stats-title {font:600 1.8rem Book,Georgia,serif}
     .personal-statistics summary { cursor: pointer; padding: 8px 0; }
     #statistics { width: 100%; }
     #guess-distribution { margin: 0 auto; }
@@ -1839,7 +1931,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                   var personal = root.querySelector(".personal-statistics");
                   if (this.hasAttribute("team-summary") !== teamMode) {
                       personal.querySelector("summary").hidden = !teamMode;
-                      personal.open = !teamMode;
+                      personal.open = !teamMode || this.hasAttribute("personal");
                   }
                   membership.textContent = teamMode
                       ? "Fai parte della squadra «" + teamName + "»" + (owner ? " (amministratore)" : "") + "."
@@ -1918,6 +2010,11 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
     border: 1px solid var(--color-tone-4);
     border-radius: 4px;
   }
+  .archive-grid:not([hidden]) { display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:12px 0;text-align:center }
+  .archive-grid button,.archive-toggle {font:inherit;color:inherit;cursor:pointer;background:var(--color-tone-6);border:0;border-radius:4px;padding:8px 0}
+  .archive-grid button[aria-pressed=true]{background:var(--color-tone-1);color:var(--color-tone-7)}
+  .archive-toggle {padding:8px}
+  .archive-selection {min-height:2em;font-weight:700}
   .archive-words { padding: 0; margin: 8px 0 0; list-style: none; }
   .archive-words li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; }
   .archive-words li + li { border-top: 1px solid var(--color-tone-5); }
@@ -1932,13 +2029,16 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
           <label for="archive-month">Mese</label>
           <select id="archive-month"></select>
         </div>
+        <button type="button" class="archive-toggle">Mostra elenco</button>
+        <div class="archive-grid"></div>
+        <div class="archive-selection" aria-live="polite"></div>
         <ul class="archive-words" aria-label="Parole del mese"></ul>
       </div>
     </details>
     <details class="credits">
       <summary>Crediti</summary>
       <div class="setting-content">
-        <p>Adattamento italiano <a href="https://pietroppeter.github.io/wordle-it/" target="_blank" rel="noopener">Parle</a> di <a href="https://github.com/pietroppeter" target="_blank" rel="noopener">Pietro Peterlongo</a>.</p>
+        <p>Adattamento italiano <a href="https://pietroppeter.github.io/wordle-it/" target="_blank" rel="noopener">Parle</a> di <a href="https://github.com/pietroppeter" target="_blank" rel="noopener">Pietro Peterlongo</a>. <a href="https://github.com/pietroppeter/wordle-it" target="_blank" rel="noopener">Repository di Parle</a>.</p>
         <p><a href="https://www.nytimes.com/games/wordle/index.html" target="_blank" rel="noopener">Wordle</a> è stato creato da Josh Wardle ed è oggi pubblicato da The New York Times.</p>
         <p>Tentativi da <a href="https://github.com/napolux/paroleitaliane" target="_blank" rel="noopener">paroleitaliane (napolux)</a> con integrazioni editoriali. <a href="LICENSE" target="_blank" rel="noopener">Licenze</a></p>
       </div>
@@ -1954,6 +2054,15 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
       var archive = root.querySelector(".word-archive");
       var select = root.getElementById("archive-month");
       var list = archive.querySelector(".archive-words");
+      const grid = archive.querySelector(".archive-grid");
+      const selection = archive.querySelector(".archive-selection");
+      const toggle = archive.querySelector(".archive-toggle");
+      toggle.onclick = () => {
+          grid.hidden = !grid.hidden;
+          selection.hidden = grid.hidden;
+          list.hidden = !grid.hidden;
+          toggle.textContent = grid.hidden ? "Mostra calendario" : "Mostra elenco";
+      };
       var monthFormat = new Intl.DateTimeFormat("it-IT", { month: "long", year: "numeric", timeZone: "UTC" });
       var dayFormat = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", timeZone: "UTC" });
       var solutions = window.DailySolutions;
@@ -1976,6 +2085,9 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
 
           var unfinished = game.gameStatus === Qa ? game.puzzleId : null;
           if (!select.value) return;
+          grid.replaceChildren();
+          selection.textContent = "";
+          list.hidden = false;
           list.textContent = "Caricamento…";
           try {
               var words = await solutions.archiveWords(select.value, today, unfinished);
@@ -1984,6 +2096,27 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
               return;
           }
           if (token !== request) return;
+          list.hidden = !grid.hidden;
+          if (!words.length) selection.textContent = "Nessuna parola disponibile.";
+          for (const label of "LMMGVSD") {
+              const heading = document.createElement("b");
+              heading.textContent = label;
+              grid.append(heading);
+          }
+          for (const entry of [...words].sort((a,b) => a.puzzleId.localeCompare(b.puzzleId))) {
+              const day = document.createElement("button");
+              day.type = "button";
+              day.textContent = Number(entry.puzzleId.slice(-2));
+              day.style.gridColumn = (window.PuzzleCalendar.index(entry.puzzleId) % 7) + 1;
+              day.setAttribute("aria-label",entry.puzzleId);
+              day.onclick = () => {
+                  grid.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
+                  day.setAttribute("aria-pressed","true");
+                  selection.textContent = dayFormat.format(new Date(entry.puzzleId+"T12:00:00Z"))+" · "+(entry.word ?? "Partita in corso");
+              };
+              grid.append(day);
+          }
+          grid.querySelector("button:last-child")?.click();
           list.replaceChildren(...words.map(function(entry) {
               var row = document.createElement("li");
               var date = document.createElement("time");

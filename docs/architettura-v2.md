@@ -39,3 +39,11 @@ Il banner di Par-le 2.0 si chiude con la × e ricorda la scelta sul dispositivo.
 Ogni volta si può scegliere se rivelare una posizione, dando priorità alle lettere gialle, oppure escludere fino a 3, 4 o 5 lettere assenti dalla soluzione in base alla lunghezza. Gli indizi già ottenuti restano visibili e non vengono ripetuti. Il secondo aiuto può essere dello stesso tipo del primo. La condivisione mostra una lampadina per ogni aiuto e solo le righe giocate.
 
 Il client salva gli indizi nella partita locale e invia solo il numero di aiuti con il risultato, anche quando ritenta un invio offline. Il server convalida il conteggio e calcola i punti delle classifiche. Come per i tentativi, il conteggio è dichiarato dal client. I vecchi risultati senza il campo hints sono conteggiati con zero aiuti. Le statistiche personali continuano a registrare i tentativi effettivi. Rilasciare le API prima del frontend.
+
+## Editoriale e Campionato
+
+Il frontend pubblico ricava la lunghezza dalla parola giornaliera. Il selettore 4/5/6 è riservato alla demo. La scelta Sistema segue le preferenze del dispositivo per tema e movimento. Le impostazioni esplicite restano locali. DM Sans e Fraunces sono inclusi nella cache con le licenze distribuite in fonts/.
+
+La classifica settimanale somma i punteggi delle sfide da lunedì a domenica secondo la data di Roma. Il Campionato somma i premi delle settimane precedenti alla settimana della sfida visualizzata. Il primo ottiene 10 punti, il secondo 6, il terzo 4. Dal quarto si riceve 1 punto se si è pubblicata almeno una partita, anche senza risolverla. Gli assenti ricevono 0 punti. Due primi prendono entrambi 10 punti e chi segue è terzo. Un invio tardivo valido può aggiornare i risultati della domenica.
+
+La risposta include championshipMembers e conserva allTimeMembers per i client precedenti. Il calcolo usa lo storico disponibile delle iscrizioni correnti, senza salvare copie dei risultati. Le uscite e le nuove iscrizioni possono modificare i piazzamenti passati. Non esiste un albo immutabile delle settimane chiuse.

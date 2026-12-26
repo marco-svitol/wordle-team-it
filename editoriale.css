@@ -1,0 +1,22 @@
+@font-face{font-family:DM;src:url(fonts/dm-sans.woff2);font-display:swap}
+@font-face{font-family:Book;src:url(fonts/fraunces.woff2);font-display:swap}
+html:root{font-family:DM,system-ui,sans-serif;--game-max-width:480px;--key-height:clamp(34px,6.65dvh,58px);--keyboard-height:calc(3 * var(--key-height) + 22px)}
+body{
+  --color-tone-1:#243f33;--color-tone-2:#727979;--color-tone-3:#708075;
+  --color-tone-4:#c9d2c7;--color-tone-5:#dce2d8;--color-tone-6:#eceee4;--color-tone-7:#fffdf6;
+  --color-background:var(--color-tone-7);--modal-content-bg:var(--color-tone-7);
+  --color-correct:#547c5a;--color-present:#e7bc57;--color-absent:#727979;
+  --key-bg:var(--color-tone-6);--key-text-color:var(--color-tone-1);
+  --key-bg-present:var(--color-present);--key-bg-absent:var(--color-absent);--key-bg-correct:var(--color-correct);
+  --tile-text-color:white;--key-evaluated-text-color:white;--gold-ink:#352712;
+  height:100dvh;color:var(--color-tone-1);background:var(--color-background)
+}
+body.nightmode{
+  color-scheme:dark;--color-tone-1:#f7f4e3;--color-tone-2:#abb9ae;--color-tone-3:#899b91;
+  --color-tone-4:#51695a;--color-tone-5:#45584e;--color-tone-6:#34453c;--color-tone-7:#182923;
+  --color-absent:#56645d;--key-bg:var(--color-tone-6);--tile-text-color:white;--key-evaluated-text-color:white
+}
+body.colorblind{--color-correct:#1845b2;--color-present:#ff922b;--color-absent:#444}
+body dialog,body .team-panel{font-family:DM,system-ui,sans-serif}
+body dialog h2,body dialog h3{font-family:Book,Georgia,serif}
+body.reduce-motion{--tile-duration:1ms}
