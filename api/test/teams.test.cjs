@@ -103,6 +103,11 @@ test("Rome dates, result visibility and independent standings work with newly sa
   assert.equal(visible.today, "2026-07-13");
   assert.deepEqual(visible.members.map(m => [m.nickname, m.points, m.rank]), [["Anna", 5, 1], ["Bruno", 5, 1], ["Carla", 0, 3]]);
   assert.deepEqual(visible.allTimeMembers.map(m => [m.nickname, m.points, m.rank]), [["Bruno", 11, 1], ["Anna", 7, 2], ["Carla", 0, 3]]);
+  assert.deepEqual(visible.championshipMembers.map(m => m.points), [10, 6, 0]);
+  const monday = await teams.teamDetails(carla, id, now);
+  assert.deepEqual(monday.championshipMembers.map(m => [m.nickname, m.points]), [["Bruno", 20], ["Anna", 16], ["Carla", 0]]);
+  assert.equal(monday.championshipMembers[0].rounds[0].monday, "2026-07-06");
+  assert.ok(!("weeks" in monday.members[0]));
   const hidden = await teams.teamDetails(carla, id, now, "2026-07-12");
   assert.equal(hidden.reveal, false);
   assert.equal(hidden.members[0].points, 0);
@@ -176,4 +181,12 @@ test("a member's invitation can be accepted and is revoked when that membership 
   assert.equal((await teams.previewInvite(next)).inviter, "Bruno");
   await teams.leaveTeam(member, id);
   await assert.rejects(teams.previewInvite(next), { status: 404, code: "invalid_invite" });
+});
+
+test("championship rewards participation, skips absences and shares tied places", () => {
+  const { championship } = require("../dist/championship.js");
+  const players = [8,8,2,1,0,null].map(score => ({ weeks: new Map(score === null ? [] : [[0,score]]) }));
+  const awards = championship(players);
+  assert.deepEqual(awards.map(a => a.points), [10,10,4,1,1,0]);
+  assert.deepEqual(awards[5].rounds, []);
 });

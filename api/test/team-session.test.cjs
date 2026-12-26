@@ -27,7 +27,7 @@ function element() {
 }
 
 async function start({ href = "https://game.example/", saved = new Map(), session = new Map(), completed = null, published = false } = {}) {
-  const requests = [], dialog = element(), button = element();
+  const requests = [], dialog = element();
   const storage = map => ({
     getItem: key => map.get(key) ?? null,
     setItem: (key, value) => map.set(key, value),
@@ -46,10 +46,11 @@ async function start({ href = "https://game.example/", saved = new Map(), sessio
     gameStatus: completed ? (completed.attempts === null ? "FAIL" : "WIN") : "IN_PROGRESS",
     puzzleId: completed?.puzzleId,
     rowIndex: completed?.attempts,
+    hints: Array(completed?.hints ?? 0).fill({}),
     shadowRoot: element(),
     showStatsModal() { events.get("game-results-opened")({ detail: { stats } }); },
   };
-  let created = false;
+  const button = game.shadowRoot.querySelector(".team-open");
   let team = saved.has(deviceStorageKey) ? { id: "team", nickname: "Bruno", name: "Amici" } : null;
   let visibleUrl = href;
   dialog.showModal = () => { dialog.open = true; };
@@ -64,7 +65,6 @@ async function start({ href = "https://game.example/", saved = new Map(), sessio
       body: { appendChild() {} },
       createElement(tag) {
         if (tag === "dialog") return dialog;
-        if (tag === "button" && !created) { created = true; return button; }
         return element();
       },
       querySelector: () => game,
@@ -167,7 +167,7 @@ test("the new beta ignores a previous browser identity and pending invitation", 
 });
 
 test("a completed solo puzzle is published when the player creates a team", async () => {
-  const completed = { puzzleId: "2026-12-09", attempts: 3 };
+  const completed = { puzzleId: "2026-12-09", attempts: 3, hints: 2 };
   const entry = await start({ completed });
   await entry.button.onclick();
   const form = entry.panel.querySelector("#create");

@@ -15,7 +15,7 @@
     <meta property="og:description" content="Indovina la parola del giorno in sei tentativi e confronta i risultati con la tua squadra.">
     <meta property="og:image" content="https://marco-svitol.github.io/wordle-team-it/images/parle_logo_512x512.png">
 
-    <meta name="theme-color" content="#6aaa64" />
+    <meta name="theme-color" content="#547c5a" />
     <link rel="manifest" href="manifest.json" />
     <link href="images/parle_logo_32x32.png" rel="icon shortcut" sizes="3232" />
     <link href="images/parle_logo_192x192.png" rel="apple-touch-icon" />
@@ -57,7 +57,7 @@
 
       /* Global Styles & Colors */
       :root {
-        --green: #6aaa64;
+        --green: #547c5a;
         --darkendGreen: #538d4e;
         --yellow: #c9b458;
         --darkendYellow: #b59f3b;
@@ -148,8 +148,17 @@
         overflow-y: hidden;
       }
     </style>
+    <link rel="stylesheet" href="editoriale.css">
   </head>
   <body>
+    <dialog id="hintBox" aria-labelledby="hintTitle">
+      <h2 id="hintTitle">Usa un aiuto</h2>
+      <p id="hintText"></p>
+      <button id="position">Rivela una posizione<small>Scopri una lettera verde, dando precedenza alle gialle.</small></button>
+      <button id="removeKeys"><span></span><small>Blocca sulla tastiera lettere assenti dalla soluzione.</small></button>
+      <button id="cancelHint" autofocus>Annulla</button>
+    </dialog>
+    <script src="hint.js"></script>
     <script src="calendar.js"></script>
     <script src="solutions.js"></script>
     <script src="config.js"></script>
@@ -158,7 +167,7 @@
     <script src="pending.js"></script>
     <script src="statistics.js"></script>
     <script src="wordle-it.js"></script>
-    <game-app></game-app>
-    <script src="teams.js"></script>
+    <div id="startup" role="status" style="padding:3rem 1rem;text-align:center">Caricamento della parola…</div>
+    <script src="start.js"></script>
   </body>
 </html>

@@ -59,15 +59,18 @@
   var acceptButton = inviteForm.querySelector('button:not([type="button"])'), inviteBlocked = panel.querySelector(".invite-blocked");
   var retryResult = scorePanel.querySelector(".retry-result");
   var game = document.querySelector("game-app");
-  var openButton = document.createElement("button"), teamBadge = document.createElement("span");
-  openButton.className = "team-open";
-  openButton.setAttribute("aria-haspopup", "dialog");
-  openButton.style.cssText = "display:inline-grid;vertical-align:middle;background:none;border:0;cursor:pointer;color:var(--color-tone-1);font:inherit;font-weight:bold;line-height:1.15;padding:4px";
-  teamBadge.style.cssText = "max-width:min(22vw,8rem);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:400";
+  var openButton = game.shadowRoot.querySelector(".team-open");
+  var teamBadge = document.createElement("span");
   teamBadge.hidden = true;
-  openButton.append("Squadra", teamBadge);
-  game.shadowRoot.querySelector("header .menu:last-child").prepend(openButton);
-
+  openButton.append(teamBadge);
+  game.shadowRoot.querySelector("#rankings").onclick = async function () {
+    try {
+      if (memberships === null && deviceKey) await refresh();
+      if (!memberships?.length) return openTeams();
+      const stats = game.showStatsModal();
+      stats.shadowRoot.querySelector(".personal-statistics").open = false;
+    } catch { openTeams(); }
+  };
   function show(message) {
     status.textContent = message;
     status.hidden = !message;
@@ -139,7 +142,7 @@
     teamTitle.textContent = team?.name ?? "Squadra";
     teamBadge.textContent = team?.name ?? "";
     teamBadge.title = team?.name ?? "";
-    teamBadge.hidden = !team;
+    openButton.title = team?.name || "Squadra";
   }
   function refresh() {
     if (!membershipRequest) {
@@ -244,7 +247,7 @@
   function completedResult(puzzleId) {
     if (game.puzzleId !== puzzleId || !["WIN", "FAIL"].includes(game.gameStatus) ||
         stats.blocksTeamBackfill(localStorage, puzzleId)) return null;
-    return { puzzleId, attempts: game.gameStatus === "WIN" ? game.rowIndex : null };
+    return { puzzleId, attempts: game.gameStatus === "WIN" ? game.rowIndex : null, hints: game.hints?.length ?? 0 };
   }
   function inviteActions(team) {
     var actions = document.createElement("div");
@@ -417,8 +420,8 @@
     var legend = document.createElement("details");
     legend.className = "points-legend";
     legend.innerHTML = "<summary>Legenda dei punti</summary>"
-      + "<p>Una soluzione in 1, 2, 3, 4, 5 o 6 mosse vale rispettivamente 6, 5, 4, 3, 2 o 1 punto. Una sfida non risolta vale 0 punti.</p>"
-      + "<p>La settimana va da lunedì a domenica. La classifica di sempre conta i punti guadagnati da quando ciascun giocatore fa parte della squadra.</p>";
+      + "<p>Una soluzione in 1, 2, 3, 4, 5 o 6 mosse vale rispettivamente 6, 5, 4, 3, 2 o 1 punto. Ogni aiuto costa 1 punto, fino a due aiuti. Il minimo è zero. Una sfida non risolta vale 0 punti.</p>"
+      + "<p>La settimana va da lunedì a domenica. Il Campionato assegna 10, 6 e 4 punti ai primi tre di ogni settimana conclusa, 1 agli altri partecipanti e 0 agli assenti. A pari merito si condivide il premio e si salta il posto successivo. Si considerano le iscrizioni attuali.</p>";
     standings.appendChild(legend);
 
     async function loadStandings() {
@@ -433,14 +436,30 @@
         var localStatus = pending?.status === "pending" ? "In attesa di invio"
           : pending ? "Non pubblicato"
           : data.reveal ? "Non conteggiato in questa squadra" : "Non pubblicato";
-        var rankings = [
-          standingsTable(data.members, "Classifica settimanale", "Punti della settimana", puzzleId, local, localStatus),
-          standingsTable(data.allTimeMembers ?? [], "Classifica di sempre", "Punti totali", puzzleId, local, localStatus),
-        ];
+        const periods = document.createElement("div");
+        periods.className = "periods";
+        const boards = [document.createElement("div"), document.createElement("div")];
+        boards[0].append(podium(data.members), standingsTable(data.members, "Classifica settimanale", "Punti della settimana", puzzleId, local, localStatus));
+        if (data.championshipMembers?.some(m => m.rounds.length)) boards[1].append(podium(data.championshipMembers));
+        boards[1].append(championshipTable(data.championshipMembers));
+        const buttons = ["Settimana", "Campionato"].map((label, index) => {
+          const button = document.createElement("button");
+          button.textContent = label;
+          button.onclick = () => {
+            boards.forEach((board, i) => {
+              board.hidden = index !== i;
+              buttons[i].setAttribute("aria-pressed", String(index === i));
+            });
+          };
+          periods.append(button);
+          return button;
+        });
+        buttons[0].click();
+        var rankings = [periods, ...boards];
         var ownWeek = data.members.find(member => member.isYou);
-        var allTimeRank = data.allTimeMembers?.find(member => member.isYou)?.rank;
+        var seasonRank = data.championshipMembers?.find(member => member.isYou && member.rounds.length)?.rank;
         if (ownWeek) {
-          rankings.unshift(positionMessage(ownWeek, data.members, allTimeRank));
+          rankings.unshift(positionMessage(ownWeek, data.members, seasonRank));
         }
         ranking.replaceChildren(...rankings);
         if (!data.reveal) {
@@ -470,7 +489,7 @@
     }
     loadStandings();
   }
-  function positionMessage(own, members, allTimeRank) {
+  function positionMessage(own, members, seasonRank) {
     var position = document.createElement("p");
     var icon = document.createElement("span");
     icon.setAttribute("aria-hidden", "true");
@@ -495,12 +514,53 @@
     }
     position.className = "rank-message";
     position.append(icon, " " + own.rank + "º posto questa settimana"
-      + (allTimeRank ? " · " + allTimeRank + "º di sempre. " : ". ") + comment);
+      + (seasonRank ? " · " + seasonRank + "º in campionato. " : ". ") + comment);
     return position;
   }
-  function resultLabel(attempts) {
+  function resultLabel(attempts, hints) {
     if (attempts === null) return "Non risolto";
-    return attempts === 1 ? "1 mossa" : attempts + " mosse";
+    return (attempts === 1 ? "1 mossa" : attempts + " mosse") + (hints ? " · " + hints + (hints === 1 ? " aiuto" : " aiuti") : "");
+  }
+  function podium(members) {
+    const group = document.createElement("div");
+    group.className = "podium";
+    for (const index of [1,0,2]) {
+      const member = members[index];
+      if (!member) continue;
+      const column = document.createElement("div");
+      const name = document.createElement("b");
+      name.textContent = member.nickname;
+      const place = document.createElement("span");
+      place.textContent = member.rank + "°";
+      place.dataset.rank = member.rank;
+      column.append(name, place);
+      group.append(column);
+    }
+    return group;
+  }
+  function championshipTable(members) {
+    const section = document.createElement("section");
+    section.className = "championship";
+    section.innerHTML = "<h3>Campionato</h3><p>Settimane concluse · premi 10 / 6 / 4 / 1</p>";
+    if (!members?.some(m => m.rounds.length)) {
+      section.append("Nessuna settimana conclusa con risultati.");
+      return section;
+    }
+    for (const member of members) {
+      const row = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = member.rank + "° " + member.nickname + (member.isYou ? " (tu)" : "") + " · " + member.points + " pt";
+      row.append(summary);
+      if (!member.rounds.length) row.append("Nessuna partecipazione.");
+      for (const round of member.rounds) {
+        const line = document.createElement("p");
+        const date = new Date(round.monday + "T12:00:00Z").toLocaleDateString("it-IT", { timeZone: "Europe/Rome" });
+        line.textContent = "Dal " + date + " · " + round.rank + "° posto · +" + round.points;
+        row.append(line);
+      }
+      section.append(row);
+    }
+    return section;
   }
   function standingsTable(members, title, pointsHeading, puzzleId, local, localStatus) {
     var table = document.createElement("table");
@@ -517,10 +577,10 @@
       var last = member.lastResult;
       var noteText;
       if (member.isYou && local && last?.puzzleId !== puzzleId) {
-        result.textContent = resultLabel(local.attempts);
+        result.textContent = resultLabel(local.attempts, local.hints);
         noteText = localStatus;
       } else if (last) {
-        result.textContent = resultLabel(last.attempts) + " (" + last.points + (last.points === 1 ? " punto)" : " punti)");
+        result.textContent = resultLabel(last.attempts, last.hints) + " (" + last.points + (last.points === 1 ? " punto)" : " punti)");
         if (last.puzzleId !== puzzleId) {
           noteText = member.played ? "Esito di questa sfida nascosto" : "Non ha giocato questa sfida";
         }

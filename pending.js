@@ -14,17 +14,17 @@
     var items = read(storage);
     var existing = items.find(function (item) { return item.account === account && item.puzzleId === result.puzzleId; });
     if (existing) {
-      if (existing.attempts !== result.attempts) throw new Error("Conflicting pending result");
+      if (existing.attempts !== result.attempts || (existing.hints ?? 0) !== (result.hints ?? 0)) throw new Error("Conflicting pending result");
       return;
     }
-    items.push({ account: account, puzzleId: result.puzzleId, attempts: result.attempts, status: "pending" });
+    items.push({ account: account, puzzleId: result.puzzleId, attempts: result.attempts, ...(result.hints ? { hints: result.hints } : {}), status: "pending" });
     storage.setItem(key, JSON.stringify(items));
   }
   async function flush(storage, account, send) {
     var pending = read(storage).filter(function (item) { return item.account === account && item.status !== "expired" && item.status !== "conflict"; });
     for (var item of pending) {
       var response;
-      try { response = await send({ puzzleId: item.puzzleId, attempts: item.attempts }); }
+      try { response = await send({ puzzleId: item.puzzleId, attempts: item.attempts, ...(item.hints ? { hints: item.hints } : {}) }); }
       catch (_) { response = { status: 0 }; }
       var items = read(storage);
       var current = items.find(function (entry) { return entry.account === account && entry.puzzleId === item.puzzleId; });

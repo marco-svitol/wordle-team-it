@@ -58,3 +58,35 @@ test("result writes are idempotent and only one competing outcome is recorded", 
   assert.equal(await storeResult(store, player, { ...result, attempts: winner }, new Date("2026-07-20")), "saved");
   assert.equal(await storeResult(store, player, { ...result, puzzleId: "2026-07-10" }, now), "expired");
 });
+
+test("hints require a prior guess each and are limited to two", () => {
+  const { validResult } = require("../dist/results");
+  const valid = (attempts, hints) => validResult({ puzzleId: "2026-07-14", attempts, hints });
+  for (const n of [-1, 0.5, 3, "1", null, true]) assert.equal(valid(4, n), false);
+  assert.equal(valid(1, 1), false);
+  assert.equal(valid(2, 2), false);
+  assert.ok(valid(2, 1) && valid(3, 2) && valid(null, 2) && valid(6, 0));
+});
+
+test("weekly and all-time scores deduct each hint once, clamp at zero and preserve historical rows", async t => {
+  const store = await fixture(t), player = { id: Buffer.alloc(32, 7) };
+  const teams = teamService(store);
+  const { id } = await teams.createTeam(player, "Amici", "Sara");
+  const { resultPartition, profileKey, directory } = require("../dist/table-store");
+  const key = player.id.toString("hex");
+  const profile = await store.get(directory, profileKey(key));
+  await store.create({ partitionKey: resultPartition(key), rowKey: "2026-07-12", attempts: 2, membership: profile.membership });
+  let sum = 0;
+  for (const [day, attempts, hints, points] of [[13,3,1,3],[14,3,2,2],[15,5,2,0],[16,6,2,0],[17,null,1,0]]) {
+    const puzzleId = "2026-07-" + day, now = new Date(puzzleId + "T12:00Z");
+    const result = { puzzleId, attempts, hints };
+    assert.equal(await storeResult(store, player, result, now), "saved");
+    assert.equal(await storeResult(store, player, result, now), "saved");
+    assert.equal(await storeResult(store, player, { puzzleId, attempts }, now), "conflict");
+    const board = await teams.teamDetails(player, id, now);
+    sum += points;
+    assert.deepEqual(board.members[0].lastResult, { ...result, points });
+    assert.equal(board.members[0].points, sum);
+    assert.equal(board.allTimeMembers[0].points, sum + 5);
+  }
+});

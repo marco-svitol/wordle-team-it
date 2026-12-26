@@ -1,15 +1,13 @@
 # Runbook beta
 
-La beta parte da una tabella Azure vuota chiamata `WordleTeamsV1`. I
-giocatori creano un nuovo profilo e una nuova squadra oppure accettano un
-nuovo invito. Le partite, le statistiche personali e i risultati in coda
-del browser ripartono da zero. I temi del gioco usano le preferenze già
-salvate.
+Per la versione 2.0 seguire il [runbook del calendario](calendario-v2.md).
+Conservare WordleTeamsV1 e i dati locali. Prima di pubblicare il frontend è necessario
+popolare WordleDailySolutionsV1 e rendere disponibile la nuova API.
 
 ## Rilascio
 
-1. Eseguire il piano e l'apply beta nel repo infrastrutturale per creare
-   `WordleTeamsV1` e configurare la Function con la sua identità gestita.
+1. Eseguire il piano e l'apply beta nel repo infrastrutturale per aggiungere
+   `WordleDailySolutionsV1` e configurare la Function con la sua identità gestita.
    I dati e le risorse SQL precedenti sono fuori da questo rilascio.
 2. Configurare `API_BASE_URL`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`,
    `AZURE_DEPLOY_CLIENT_ID` e `AZURE_FUNCTION_APP_NAME` nell'environment
@@ -27,7 +25,7 @@ con una riga per giorno di Europe/Rome.
 
 Usare Node 22, Azure Functions Core Tools v4 e Azurite. Copiare
 `api/local.settings.example.json` in `api/local.settings.json`,
-creare `WordleTeamsV1` in Azurite e avviare la Function. L'API usa
+creare `WordleTeamsV1` e `WordleDailySolutionsV1` in Azurite e inserire una riga di prova per oggi e avviare la Function. L'API usa
 direttamente la tabella vuota.
 
 Per eseguire i test di transazione contro Azurite:

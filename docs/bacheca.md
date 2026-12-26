@@ -2,7 +2,7 @@
 
 Dopo il merge eseguire **API beta** e poi **Frontend Pages** dallo stesso commit.
 La Function usa la tabella delle squadre già configurata. Non occorrono nuove risorse o migrazioni.
-Prima di integrare la 2.0 includere anche `bacheca.js` tra i file di `scripts/pages.cjs` e `sw.js`.
+La build Pages e la cache della versione 2.0 includono `bacheca.js`.
 
 ## Pubblicazione
 

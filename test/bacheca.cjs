@@ -1,10 +1,13 @@
 // Run from the repository root after building api/, with Playwright available.
 const assert = require("node:assert/strict");
-const { chromium } = require("playwright");
+const calendar = require("../calendar.js");
+const { chromium } = require("playwright-core");
 const { teamService } = require("../api/dist/teams");
 const { authenticate } = require("../api/dist/auth");
 const { MemoryTable } = require("../api/test/table-fixture.cjs");
-const service = teamService(new MemoryTable());
+const storage = new MemoryTable();
+const service = teamService(storage);
+const { storeResult } = require("../api/dist/results");
 const key = n => String(n).repeat(43);
 const player = n => authenticate("Bearer " + key(n));
 
@@ -19,6 +22,7 @@ async function open(browser, n, width) {
   await page.route("**/*", async route => {
     const req = route.request();
     const url = new URL(req.url());
+    if (url.pathname === "/api/daily") return route.fulfill({ json: { puzzleId: calendar.puzzleId(Date.now()), word: "prato" } });
     if (url.origin !== "http://localhost") return route.abort();
     if (url.pathname === "/config.js") return route.fulfill({
       contentType: "text/javascript", body: 'window.TEAM_CONFIG={API_BASE_URL:"/api"}',
@@ -49,10 +53,19 @@ async function manage(page) {
     const { token } = await service.createInvite(owner, id);
     await service.acceptInvite(await player(2), token, true, "Bruna");
     await service.createTeam(await player(3), "Tomini", "Carlo");
+    const previous = calendar.idAt(calendar.index(calendar.puzzleId(Date.now())) - 7);
+    await storeResult(storage, owner, { puzzleId: previous, attempts: 2 }, new Date(previous+"T12:00:00Z"));
     const admin = await open(browser, 1, 360);
+    await admin.getByRole("button", { name: "Campionato", exact:true }).click();
+    await admin.locator(".championship summary").first().click();
+    assert.match(await admin.locator(".championship details[open]").innerText(), /Anna.*10 pt/);
+    await admin.getByRole("button", { name: "Settimana", exact:true }).click();
     await manage(admin);
     await admin.locator(".new-notice").click();
-    await admin.getByText("Modello Nonna Papera").click();
+    await admin.locator("textarea").fill("Auguri di pronta guarigione");
+    await admin.locator("input[name=title]").fill("Nonna Papera!");
+    await admin.locator("input[name=button]").fill("Un abbraccio!");
+    await admin.locator("input[name=reaction]").check();
     assert.ok(await admin.locator(".board").evaluate(el => el.scrollWidth <= el.clientWidth));
     for (const image of await admin.locator(".gallery img").all()) await image.evaluate(img => img.decode());
     await admin.locator(".preview").click();

@@ -6,7 +6,7 @@
 
 - Par-le in squadra è un fork di **Parle**, l'adattamento italiano di **Pietro Peterlongo**. [Parle](https://pietroppeter.github.io/wordle-it/) · [Profilo GitHub dell’autore](https://github.com/pietroppeter) · [Repository di Parle](https://github.com/pietroppeter/wordle-it)
 - **Wordle** è stato creato da **Josh Wardle** e acquisito da **The New York Times** nel 2022. [Wordle](https://www.nytimes.com/games/wordle/index.html) · [Annuncio dell’acquisizione](https://www.nytimes.com/2022/01/31/business/media/new-york-times-wordle.html)
-- Le liste italiane derivano da **paroleitaliane** di napolux e da **AnagramSolver** di sigmasaur. **Parolette** ha fornito spunti per altre parole. [paroleitaliane](https://github.com/napolux/paroleitaliane) · [AnagramSolver](https://github.com/sigmasaur/AnagramSolver) · [Parolette](https://parolette.netlify.app/) · [Come è stato costruito il dizionario](dict/index.html)
+- Le liste storiche derivano da **paroleitaliane** di napolux e da **AnagramSolver** di sigmasaur. **Parolette** ha fornito spunti per altre parole. [paroleitaliane](https://github.com/napolux/paroleitaliane) · [AnagramSolver](https://github.com/sigmasaur/AnagramSolver) · [Parolette](https://parolette.netlify.app/) · [Come è stato costruito il dizionario](dict/index.html)
 
 
 ### Provenienza e licenze
@@ -33,8 +33,10 @@ i contributi originali di Par-le in squadra.
 
 Il puzzle cambia a mezzanotte di Europe/Rome. Una partita iniziata
 conserva il proprio giorno anche dopo mezzanotte, fino al completamento.
-La beta con Table Storage riparte con nuovi salvataggi nel browser.
-Partite e statistiche della beta precedente restano fuori dalla nuova beta.
+La versione 2.0 usa parole di 4, 5 o 6 lettere, sei tentativi e fino a due aiuti. Ogni aiuto costa un punto, con un minimo di zero punti.
+La rotazione automatica rispetta sei anni civili tra soluzioni identiche. Il timer richiede l’attivazione esplicita con il catalogo privato.
+Il [progetto](docs/architettura-v2.md) e il [runbook](docs/calendario-v2.md) descrivono dizionari, licenze e preparazione del calendario privato.
+I profili e le squadre restano invariati.
 
 Per verificare il calendario con Node.js:
 
@@ -53,8 +55,9 @@ In Impostazioni, la versione del frontend viene da `package.json` e la
 build corrisponde al commit pubblicato da GitHub Pages.
 
 Per configurazione, rilascio e collaudo della beta consultare il
-[runbook](docs/beta.md). La sezione **Squadra** richiede l'API; il gioco singolo
-e la condivisione rimangono utilizzabili quando non sono disponibili.
+[runbook](docs/beta.md). La prima apertura giornaliera richiede una connessione e la configurazione API.
+Dopo il caricamento è possibile giocare offline. Per riaprire la pagina offline
+serve il completamento della cache del service worker.
 
 ## Backup delle statistiche personali
 
@@ -73,9 +76,3 @@ quel file in un posto privato. Chi lo ha può usare il tuo profilo squadra.
 Par-le in squadra is a beta fork of Pietro Peterlongo’s Italian adaptation
 of Josh Wardle’s Wordle. See [Credits](#crediti) for the original projects
 and Italian word-list sources.
-
-Apart from English translation, the actual work was to replace two list of words in the original javascript. The hint for this came to me from: https://bert.org/2021/11/24/the-best-starting-word-in-wordle/
-
-Run `nim r itLines` and replace two lines in wordle-it.js to regenerate.
-
-To reset state (also works for original wordle), type in console of your browser: `window.localStorage.clear()`

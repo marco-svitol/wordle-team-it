@@ -1,3 +1,4 @@
+import { championship } from "./championship";
 import { visibleNotices, writeNotice } from "./announcements";
 import { TeamError } from "./team-error";
 export { TeamError } from "./team-error";
@@ -37,7 +38,8 @@ type Standing = {
   nickname: Row["nickname"];
   played: boolean;
   attempts: number | null;
-  lastResult: { puzzleId: string; attempts: number | null; points: number } | null;
+  lastResult: { puzzleId: string; attempts: number | null; hints?: number; points: number } | null;
+  weeks: Map<number, number>;
   weekly: number;
   allTime: number;
   isYou: boolean;
@@ -244,6 +246,7 @@ export function teamService(store: Store, clock = Date.now) {
       const rows: Standing[] = [];
       for (let offset = 0; offset < members.length; offset += 8) {
         rows.push(...await Promise.all(members.slice(offset, offset + 8).map(async member => {
+          const weeks = new Map<number, number>();
           let played = false, attempts = null, lastResult = null, weekly = 0, allTime = 0;
           for await (const result of store.list(resultPartition(String(member.player)), "0000-00-00", puzzleId + "~")) {
             if (result.membership !== member.membership) continue;
@@ -253,27 +256,40 @@ export function teamService(store: Store, clock = Date.now) {
               if (!reveal) continue;
               attempts = playedAttempts;
             }
-            const points = playedAttempts === null ? 0 : 7 - playedAttempts;
+            const hints = Number(result.hints ?? 0);
+            const points = playedAttempts === null ? 0 : Math.max(0, 7 - playedAttempts - hints);
             allTime += points;
             if (result.rowKey >= monday) weekly += points;
-            lastResult = { puzzleId: result.rowKey, attempts: playedAttempts, points };
+            else {
+              const week = Math.floor(calendar.index(result.rowKey) / 7);
+              weeks.set(week, (weeks.get(week) ?? 0) + points);
+            }
+            lastResult = { puzzleId: result.rowKey, attempts: playedAttempts, points, ...(hints ? { hints } : {}) };
           }
-          return { nickname: member.nickname, played, attempts, lastResult, weekly, allTime, isYou: member.player === key };
+          return { nickname: member.nickname, played, attempts, lastResult, weekly, allTime, weeks, isYou: member.player === key };
         })));
       }
       if ((await store.get(directory, profileKey(key)))?.membership !== profile.membership) throw new TeamError(403, "forbidden");
 
+      const awards = championship(rows);
+      const season = rows.map(({ nickname, isYou }, index) => ({ nickname, isYou, ...awards[index] }))
+        .sort((a,b) => b.points - a.points || String(a.nickname).localeCompare(String(b.nickname)));
+      let rankNumber = 0;
+      const championshipMembers = season.map((entry, index) => {
+        if (!index || entry.points !== season[index-1].points) rankNumber = index+1;
+        return { ...entry, rank: rankNumber };
+      });
       function rank(period: "weekly" | "allTime") {
         const sorted = rows.slice().sort((a, b) => b[period] - a[period] || String(a.nickname).localeCompare(String(b.nickname)));
         let position = 0;
-        return sorted.map(({ weekly, allTime, ...row }, index) => {
+        return sorted.map(({ weekly, allTime, weeks, ...row }, index) => {
           const points = period === "weekly" ? weekly : allTime;
           if (!index || points !== sorted[index - 1][period]) position = index + 1;
           return { ...row, points, rank: position };
         });
       }
       return {
-        team: { id, name: team.name }, today, puzzleId, reveal, members: rank("weekly"), allTimeMembers: rank("allTime"),
+        team: { id, name: team.name }, today, puzzleId, reveal, members: rank("weekly"), allTimeMembers: rank("allTime"), championshipMembers,
         manageableMembers: team.owner === key ? manageableMembers(members, key) : undefined,
       };
     },

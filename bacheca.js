@@ -228,14 +228,6 @@ window.TeamBoard = (() => {
         save({ ...values(), action: item ? "edit" : "create", id: item?.id, version: item?.version }, event.submitter || form.querySelector("[type=submit]"));
       };
       main.append(button("← Bacheca", list, "quiet"));
-      if (!item) main.append(button("Modello Nonna Papera", () => {
-        fields.image.value = "nonna-papera";
-        fields.title.value = "Nonna Papera!";
-        fields.message.value = "Auguri di pronta guarigione a…";
-        fields.button.value = "Un abbraccio!";
-        fields.reaction.checked = true;
-        update();
-      }, "quiet"));
       main.append(form);
       update();
     }

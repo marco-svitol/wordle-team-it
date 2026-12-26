@@ -1,6 +1,7 @@
 // Run from the repository root with Playwright and Chromium available.
 const assert = require("node:assert/strict");
-const { chromium } = require("playwright");
+const calendar = require("../calendar.js");
+const { chromium } = require("playwright-core");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -12,6 +13,8 @@ const path = require("node:path");
       page.setDefaultTimeout(5000);
       await page.route("**/*", route => {
         const url = new URL(route.request().url());
+        if (url.pathname === "/config.js") return route.fulfill({ contentType: "text/javascript", body: 'window.TEAM_CONFIG={API_BASE_URL:"/api"}' });
+        if (url.pathname === "/api/daily") return route.fulfill({ json: { puzzleId: calendar.puzzleId(Date.now()), word: "prato" } });
         if (url.origin !== "http://localhost") return route.abort();
         return route.fulfill({ path: path.join(process.cwd(), url.pathname) });
       });
@@ -49,7 +52,7 @@ const path = require("node:path");
       else await dialog.getByRole("button").click();
       await page.waitForFunction(key => localStorage.getItem(key) === "1", key);
       await page.reload();
-      await page.evaluate(() => document.querySelector("game-app").startupDone);
+      await page.locator("game-app").evaluate(game => game.startupDone);
       assert.equal(await help.count(), 0);
       assert.equal(await dialog.isVisible(), false);
       const future = [1, 2].map(n =>
