@@ -60,6 +60,10 @@ window.Hint = (() => {
 
   function mount(game, saved, save) {
     const banner = game.shadowRoot.querySelector("#release");
+    const today = window.PuzzleCalendar.puzzleId(Date.now());
+    if (today >= "2027-01-01" && today <= "2027-01-06") {
+      banner.querySelector("strong").textContent = "🎉 Buon anno! È arrivato Par-le 2.0!";
+    }
     if (localStorage.getItem("parle.release.2")) banner.hidden = true;
     banner.querySelector("button").onclick = () => {
       banner.hidden = true;
