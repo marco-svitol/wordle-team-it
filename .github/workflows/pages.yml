@@ -18,6 +18,8 @@ jobs:
     environment: beta
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -29,12 +31,12 @@ jobs:
       - name: Test statistics backup
         run: node --test test/statistics.test.js
       - name: Test solution curation
-        run: node --test test/solutions.test.js
+        run: node --test test/solutions.test.js test/cutover.test.js
       - name: Configure frontend
         env:
           API_BASE_URL: ${{ vars.API_BASE_URL }}
         run: node scripts/write-config.cjs
-      - run: node scripts/pages.cjs
+      - run: PARLE_NEW_YEAR=2027 node scripts/pages.cjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
