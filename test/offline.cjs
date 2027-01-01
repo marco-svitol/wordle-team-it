@@ -76,6 +76,15 @@ async function play(browser, solution, choice, second, attempts = second ? 3 : c
         }
         assert.equal(await page.locator("game-app").evaluate(g => g.tileIndex), 0);
       } else {
+        const guide = page.locator("game-row").nth(1).locator("game-tile").nth(saved.index).locator(".guide");
+        assert.equal(await guide.innerText(), word[saved.index].toUpperCase());
+        assert.equal(await page.locator("#clues").textContent(), "");
+        const width = (await guide.boundingBox()).width;
+        await page.keyboard.type(first.slice(0, saved.index + 1));
+        assert.ok((await guide.boundingBox()).width < width);
+        for (let i = 0; i <= saved.index; i++) await page.keyboard.press("Backspace");
+        assert.equal((await guide.boundingBox()).width, width);
+        assert.equal(await page.locator("game-app").evaluate(g => g.tileIndex), 0);
         assert.notEqual(word[saved.index], first[saved.index]);
         if (word === "prato") assert.ok("ra".includes(word[saved.index]));
       }
@@ -96,6 +105,7 @@ async function play(browser, solution, choice, second, attempts = second ? 3 : c
         await page.waitForSelector("game-app game-row");
         const hints = await page.locator("game-app").evaluate(g => g.hints);
         assert.equal(hints.length, 2);
+        assert.equal(await page.locator("game-row .guide").count(), hints.filter(h => !h.removed).length);
         assert.ok(await hint.isDisabled());
         if (choice === second && saved.removed)
           assert.ok(!hints[1].removed.some(c => saved.removed.includes(c)));
@@ -107,6 +117,7 @@ async function play(browser, solution, choice, second, attempts = second ? 3 : c
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => document.querySelector("game-app").gameStatus === "WIN");
     assert.equal(await page.locator("game-app").evaluate(g => g.rowIndex), attempts);
+    assert.equal(await page.locator("game-row .guide").count(), 0);
     const used = second ? 2 : choice ? 1 : 0;
     assert.equal(await page.evaluate(() => window.result.hints), used);
     assert.equal(await page.evaluate(() => window.result.attempts), attempts);

@@ -173,6 +173,29 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   }
   var k = document.createElement("template");
   k.innerHTML = "\n<style>\n  :host {\n    display: inline-block;\n  }\n  .tile {\n    width: 100%;\n    display: inline-flex;\n    justify-content: center;\n    align-items: center;\n    font-size: 2rem;\n    line-height: 2rem;\n    font-weight: bold;\n    vertical-align: middle;\n    box-sizing: border-box;\n    color: var(--tile-text-color);\n    text-transform: uppercase;\n    user-select: none;\n  }\n  .tile::before {\n    content: '';\n    display: inline-block;\n    padding-bottom: 100%;\n  }\n\n  .tile[data-state='empty'] {\n    border: 2px solid var(--color-tone-4);\n  }\n  .tile[data-state='tbd'] {\n    background-color: var(--color-tone-7);\n    border: 2px solid var(--color-tone-3);\n    color: var(--color-tone-1);\n  }\n  .tile[data-state='correct'] {\n    background-color: var(--color-correct);\n  }\n  .tile[data-state='present'] {\n    background-color: var(--color-present);\n  }\n  .tile[data-state='absent'] {\n    background-color: var(--color-absent);\n  }\n\n  .tile[data-animation='pop'] {\n    animation-name: PopIn;\n    animation-duration: 100ms;\n  }\n\n  @keyframes PopIn {\n    from {\n      transform: scale(0.8);\n      opacity: 0;\n    }\n\n    40% {\n      transform: scale(1.1);\n      opacity: 1;\n    }\n  }\n  .tile[data-animation='flip-in'] {\n    animation-name: FlipIn;\n    animation-duration: 250ms;\n    animation-timing-function: ease-in;\n  }\n  @keyframes FlipIn {\n    0% {\n      transform: rotateX(0);\n    }\n    100% {\n      transform: rotateX(-90deg);\n    }\n  }\n  .tile[data-animation='flip-out'] {\n    animation-name: FlipOut;\n    animation-duration: 250ms;\n    animation-timing-function: ease-in;\n  }\n  @keyframes FlipOut {\n    0% {\n      transform: rotateX(-90deg);\n    }\n    100% {\n      transform: rotateX(0);\n    }\n  }\n</style>\n<div class=\"tile\" data-state=\"empty\" data-animation=\"idle\"></div>\n";
+  // A hint is a visual guide only. It never becomes part of the submitted guess.
+  k.content.querySelector("style").textContent += `
+    :host([hint]) { position: relative; }
+    .guide {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      font: bold 1.75rem/1 system-ui;
+      color: var(--color-tone-1);
+      border: 2px dashed var(--color-correct);
+      background: var(--color-tone-7);
+    }
+    :host([letter]) .guide {
+      inset: 0 0 auto auto;
+      font-size: 0.65rem;
+      padding: 1px 2px;
+      color: var(--tile-text-color);
+      background: var(--color-correct);
+      border: none;
+    }
+  `;
   var v = function(e) {
       n(t, e);
       var a = h(t);
@@ -250,6 +273,10 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
           set: function(e) {
               var a = this;
               this._evaluation = e, this.$tiles && this.$tiles.forEach((function(e, s) {
+                  if (e.hasAttribute("hint")) {
+                      e.shadowRoot.querySelector(".guide").remove();
+                      e.removeAttribute("hint");
+                  }
                   e.setAttribute("evaluation", a._evaluation[s]), setTimeout((function() {
                       e.setAttribute("reveal", "")
                   }), document.body.classList.contains("reduce-motion") ? 0 : 155 * s)
