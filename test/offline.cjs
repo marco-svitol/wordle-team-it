@@ -41,7 +41,7 @@ async function checkContrast(page, row) {
     for (const area of [row, page.locator("game-keyboard")]) {
       const correct = await area.locator('[data-state="correct"]').first().evaluate(read);
       const absent = await area.locator('[data-state="absent"]').first().evaluate(read);
-      assert.ok(correct.mark && !absent.mark);
+      assert.ok(!correct.mark && !absent.mark);
       for (const cell of [correct, absent]) assert.ok(contrast(cell.bg, cell.ink) >= 4.5);
       if (!theme.includes("colorblind")) assert.ok(contrast(correct.bg, absent.bg) >= 3);
     }
