@@ -85,7 +85,18 @@ window.Hint = (() => {
       localStorage.setItem("parle.release.2", "closed");
     };
     const button = game.shadowRoot.querySelector("#hint");
-    game.hints = saved || [];
+    game.hints = Array.isArray(saved) ? saved : [];
+    if (game.gameStatus === "IN_PROGRESS") {
+      // Repair impossible hints left in existing saves by the old daily reset.
+      const valid = game.hints.filter(h => h && Number.isInteger(h.row) &&
+        h.row > 0 && h.row <= game.rowIndex && (Array.isArray(h.removed)
+          ? h.removed.every(c => !game.solution.includes(c))
+          : Number.isInteger(h.index) && h.index >= 0 && h.index < game.solution.length));
+      if (valid.length !== game.hints.length) {
+        game.hints = valid;
+        save({ hints: valid });
+      }
+    }
     render(game);
     const reveal = box.querySelector("#position"), remove = box.querySelector("#removeKeys");
     const cancel = box.querySelector("#cancelHint");
