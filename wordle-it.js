@@ -1347,9 +1347,26 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
     nav button:hover,nav #play {background:var(--color-tone-6);border-radius:5px}
     @media(max-height:570px){header{height:44px}header .title{font-size:22px}#daily-date{margin-top:2px}#clues{font-size:10px}}
   `;
-  k.content.querySelector("style").textContent += `
+  // Same non-colour cue on the board and the keyboard, including high contrast mode.
+  const resultStyles = `
+    :is(.tile, button)[data-state=absent]{color:var(--absent-ink)}
+    :is(.tile, button)[data-state=present]{color:var(--gold-ink)}
+    [data-state=correct]{position:relative}
+    [data-state=correct]::after{
+      content:"";
+      position:absolute;
+      top:5%;
+      right:10%;
+      width:0.19em;
+      height:0.36em;
+      border:solid currentColor;
+      border-width:0 2px 2px 0;
+      transform:rotate(45deg);
+      pointer-events:none;
+    }
+  `;
+  k.content.querySelector("style").textContent += resultStyles + `
     .tile {border-radius:4px;font:800 clamp(16px,min(7vw,3.8dvh),32px)/1 Book,Georgia,serif}
-    .tile[data-state=present]{color:var(--gold-ink)}
     .tile[data-animation]{animation-duration:var(--tile-duration,250ms)}
   `;
   var Qa = "IN_PROGRESS",
@@ -1685,7 +1702,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   rs.innerHTML = "\n  <style>\n  :host {\n    height: var(--keyboard-height);\n  }\n  #keyboard {\n    margin: 0 8px;\n    user-select: none;\n  }\n  \n  .row {\n    display: flex;\n    width: 100%;\n    margin: 0 auto 8px;\n    /* https://stackoverflow.com/questions/46167604/ios-html-disable-double-tap-to-zoom */\n    touch-action: manipulation;\n  }\n  \n  button {\n    font-family: inherit;\n    font-weight: bold;\n    border: 0;\n    padding: 0;\n    margin: 0 6px 0 0;\n    height: 58px;\n    border-radius: 4px;\n    cursor: pointer;\n    user-select: none;\n    background-color: var(--key-bg);\n    color: var(--key-text-color);\n    flex: 1;\n    display: flex;\n    justify-content: center;\n    align-items: center;\n    text-transform: uppercase;\n    -webkit-tap-highlight-color: rgba(0,0,0,0.3);\n  }\n\n  button:focus {\n    outline: none;\n  }\n\n  button.fade {\n    transition: background-color 0.1s ease, color 0.1s ease;\n  }\n  \n  button:last-of-type {\n    margin: 0;\n  }\n  \n  .half {\n    flex: 0.5;\n  }\n  \n  .one {\n    flex: 1;\n  }\n\n  .one-and-a-half {\n    flex: 1.5;\n    font-size: 12px;\n  }\n  \n  .two {\n    flex: 2;\n  }\n\n  button[data-state='correct'] {\n    background-color: var(--key-bg-correct);\n    color: var(--key-evaluated-text-color);\n  }\n\n  button[data-state='present'] {\n    background-color: var(--key-bg-present);\n    color: var(--key-evaluated-text-color);\n  }\n\n  button[data-state='absent'] {\n    background-color: var(--key-bg-absent);\n    color: var(--key-evaluated-text-color);\n  }\n\n  </style>\n  <div id=\"keyboard\"></div>\n";
   rs.content.querySelector("style").textContent += `
     button {height:var(--key-height);font:800 clamp(13px,3.7vw,18px) DM,sans-serif;margin-right:4px}
-    button[data-state=present]{color:var(--gold-ink)}
+    ${resultStyles}
     .row {margin-bottom:6px}
   `;
   var ns = document.createElement("template");

@@ -19,6 +19,36 @@ const server = http.createServer((request, response) => {
   response.end(fs.readFileSync(file));
 });
 
+function contrast(a, b) {
+  function luminance(rgb) {
+    const [r, g, b] = rgb.match(/\d+/g).map(Number).map(n => n / 255)
+      .map(x => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  const x = luminance(a), y = luminance(b);
+  return (Math.max(x,y) + 0.05) / (Math.min(x,y) + 0.05);
+}
+
+async function checkContrast(page, row) {
+  const read = el => ({
+    bg: getComputedStyle(el).backgroundColor, ink: getComputedStyle(el).color,
+    mark: getComputedStyle(el, "::after").content !== "none",
+  });
+  const original = await page.evaluate(() => document.body.className);
+  for (const theme of ["", "nightmode", "colorblind", "nightmode colorblind"]) {
+    await page.evaluate(t => document.body.className = t, theme);
+    await page.waitForTimeout(300); // keyboard colour transition
+    for (const area of [row, page.locator("game-keyboard")]) {
+      const correct = await area.locator('[data-state="correct"]').first().evaluate(read);
+      const absent = await area.locator('[data-state="absent"]').first().evaluate(read);
+      assert.ok(correct.mark && !absent.mark);
+      for (const cell of [correct, absent]) assert.ok(contrast(cell.bg, cell.ink) >= 4.5);
+      if (!theme.includes("colorblind")) assert.ok(contrast(correct.bg, absent.bg) >= 3);
+    }
+  }
+  await page.evaluate(t => document.body.className = t, original);
+}
+
 async function play(browser, solution, choice, second, attempts = second ? 3 : choice ? 2 : 1) {
   word = solution;
   calls = 0;
@@ -54,6 +84,7 @@ async function play(browser, solution, choice, second, attempts = second ? 3 : c
         const game = document.querySelector("game-app");
         return game.rowIndex === 1 && game.canInput;
       });
+      if (solution === "prato" && choice === "#position" && !second) await checkContrast(page, row);
       const hint = page.locator("#hint");
       await hint.click();
       await page.locator("#cancelHint").click();
