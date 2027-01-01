@@ -45,9 +45,23 @@ window.Hint = (() => {
     button.textContent = "💡 Aiuti " + (2 - count) + "/2" + (count ? " · −" + count + (count === 1 ? " punto" : " punti") : "");
     button.disabled = count >= 2 || game.gameStatus !== "IN_PROGRESS" || game.hints.some(h => h.row === game.rowIndex);
     const clues = game.shadowRoot.querySelector("#clues");
-    clues.textContent = game.hints.map(h => h.removed
-      ? "Escluse " + h.removed.join(" ").toUpperCase()
-      : (h.index + 1) + "ª lettera " + game.solution[h.index].toUpperCase()).join(" · ");
+    clues.textContent = game.hints.filter(h => h.removed)
+      .map(h => "Escluse " + h.removed.join(" ").toUpperCase()).join(" · ");
+    if (game.gameStatus === "IN_PROGRESS") {
+      const row = game.$board.querySelectorAll("game-row")[game.rowIndex];
+      for (const hint of game.hints) {
+        if (hint.removed) continue;
+        const tile = row.$tiles[hint.index];
+        if (tile.hasAttribute("hint")) continue;
+        const letter = game.solution[hint.index].toUpperCase();
+        tile.setAttribute("hint", letter);
+        const guide = document.createElement("span");
+        guide.className = "guide";
+        guide.setAttribute("aria-label", "Aiuto, " + (hint.index + 1) + "ª lettera " + letter);
+        guide.textContent = letter;
+        tile.shadowRoot.append(guide);
+      }
+    }
     game.$keyboard.letterEvaluations = keys(game);
     for (const hint of game.hints) {
       for (const c of hint.removed || []) {
