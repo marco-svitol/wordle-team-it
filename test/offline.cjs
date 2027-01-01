@@ -163,10 +163,85 @@ async function play(browser, solution, choice, second, attempts = second ? 3 : c
   }
 }
 
+async function checkDailyReset(browser) {
+  word = "mare";
+  const today = calendar.puzzleId(Date.now());
+  const yesterday = calendar.idAt(calendar.index(today) - 1);
+  const old = {
+    puzzleId: yesterday, solution: "prato", gameStatus: "WIN", rowIndex: 2,
+    boardState: ["carta", "prato", "", "", "", ""],
+    evaluations: [["absent","present","present","correct","absent"], Array(5).fill("correct"), null, null, null, null],
+    hints: [{row: 1, index: 1}], lastPlayedTs: Date.now() - 86400000
+  };
+  const blank = {
+    puzzleId: today, solution: word, gameStatus: "IN_PROGRESS", rowIndex: 0,
+    boardState: Array(6).fill(""), evaluations: Array(6).fill(null)
+  };
+  for (const [label, state] of [
+    ["clean", null],
+    ["previous win", old],
+    ["previous loss", {...old, gameStatus: "FAIL", hints: [{row: 1, index: 4}, {row: 2, removed: ["m"]}]}],
+    ["stale first row", {...blank, hints: old.hints}],
+    ["stale exclusions", {...blank, hints: [{row: 1, removed: ["m"]}]}],
+  ]) {
+    const page = await browser.newPage();
+    try {
+      page.setDefaultTimeout(4000);
+      await page.addInitScript(saved => {
+        localStorage.setItem("parle.rules", "1");
+        localStorage.setItem("parle.release.2", "closed");
+        if (saved && !localStorage.getItem("gameState.v2")) localStorage.setItem("gameState.v2", JSON.stringify(saved));
+      }, state);
+      await page.goto("http://127.0.0.1:" + server.address().port);
+      for (let i = 0; i < 2; i++) {
+        if (i) await page.reload();
+        await page.waitForSelector("game-app game-row");
+        const actual = await page.locator("game-app").evaluate(g => [
+          g.puzzleId, g.rowIndex, g.hints.length, JSON.parse(localStorage.getItem("gameState.v2")).hints.length
+        ]);
+        assert.deepEqual(actual, [today, 0, 0, 0], label);
+        assert.equal(await page.locator("game-row .guide").count(), 0);
+        assert.equal(await page.locator('#hint').textContent(), "💡 Aiuti 2/2");
+      }
+      await page.locator("#hint").click();
+      assert.ok(await page.locator("#position").isHidden());
+      assert.ok(await page.locator("#removeKeys").isHidden());
+      await page.locator("#cancelHint").click();
+      await page.waitForFunction(() => !document.querySelector("game-app").shadowRoot.querySelector("#hint").matches(":focus"));
+      await page.keyboard.type(word);
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => document.querySelector("game-app").gameStatus === "WIN");
+      assert.equal(await page.locator("game-app").evaluate(g => g.hints.length), 0);
+      console.log("Daily reset OK", label);
+    } finally { await page.close(); }
+  }
+
+  // A game still running across midnight keeps its legitimate hint, but
+  // must not overwrite a newer puzzle started from a different tab.
+  const page = await browser.newPage();
+  try {
+    await page.addInitScript(saved => {
+      localStorage.setItem("parle.release.2", "closed");
+      localStorage.setItem("gameState.v2", JSON.stringify(saved));
+    }, {...old, gameStatus: "IN_PROGRESS", rowIndex: 1,
+      boardState: ["carta", "", "", "", "", ""], evaluations: [old.evaluations[0], null, null, null, null, null]});
+    await page.goto("http://127.0.0.1:" + server.address().port);
+    await page.waitForSelector("game-row .guide");
+    assert.equal(await page.locator("game-app").evaluate(g => g.puzzleId), yesterday);
+    await page.evaluate(state => localStorage.setItem("gameState.v2", JSON.stringify(state)), blank);
+    await page.keyboard.type("prato");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelector("game-app").gameStatus === "WIN", null, {timeout: 4000});
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("gameState.v2"))), blank);
+    console.log("Daily reset OK across tabs");
+  } finally { await page.close(); }
+}
+
 server.listen(0, "127.0.0.1", async () => {
   let browser;
   try {
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
+    await checkDailyReset(browser);
     for (const choice of [null, "#position", "#removeKeys"]) {
       for (const solution of ["mare", "prato", "limone"]) await play(browser, solution, choice);
     }

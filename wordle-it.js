@@ -895,11 +895,12 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
       return JSON.parse(e)
   }
 
-  function ja(e) {
-      var a = za();
-      ! function(e) {
-          window.localStorage.setItem(wa, JSON.stringify(e))
-      }(va(a, e))
+  function ja(patch, expectedPuzzleId) {
+      const current = za();
+      // A tab left open yesterday must not update today's board or hints.
+      if (expectedPuzzleId && current.puzzleId !== expectedPuzzleId) return;
+      // Arrays are complete snapshots. A deep merge keeps yesterday's entries for [].
+      window.localStorage.setItem(wa, JSON.stringify({ ...current, ...patch }));
   }
   var Sa = document.createElement("template");
   Sa.innerHTML = `
@@ -1451,7 +1452,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                           solution: this.solution,
                           gameStatus: this.gameStatus,
                           lastPlayedTs: Date.now()
-                      });
+                      }, this.puzzleId);
                       if (i || l) {
                           this.updateNextPuzzle();
                           window.dispatchEvent(new CustomEvent("puzzle-completed", { detail: { puzzleId: this.puzzleId, attempts: l ? this.rowIndex : null, hints: this.hints.length } }));
@@ -1583,7 +1584,9 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
                       var s = document.createElement("game-row");
                       s.setAttribute("letters", this.boardState[a]), s.setAttribute("length", this.solution.length), this.evaluations[a] && (s.evaluation = this.evaluations[a]), this.$board.appendChild(s)
                   }
-                  window.Hint.mount(this, za().hints, ja);
+                  const saved = za();
+                  window.Hint.mount(this, saved.puzzleId === this.puzzleId ? saved.hints : [],
+                      patch => ja(patch, this.puzzleId));
                   this.$game.addEventListener("game-key-press", (function(a) {
                       var s = a.detail.key;
                       "←" === s || "Backspace" === s ? e.removeLetter() : "↵" === s || "Enter" === s ? e.submitGuess() : Ga.includes(s.toLowerCase()) && e.addLetter(s.toLowerCase())
