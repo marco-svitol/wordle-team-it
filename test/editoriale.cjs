@@ -29,6 +29,16 @@ const calendar = require("../calendar.js");
       assert((await page.locator("nav").boundingBox()).y < height-40);
       if(process.env.CAPTURE_DIR) await page.screenshot({path:process.env.CAPTURE_DIR+"/play"+width+".png"});
       await page.locator("#settings").click();
+      const settings = page.locator("game-settings");
+      const feedback = settings.getByRole("link", { name: "Feedback", exact: true });
+      await feedback.waitFor();
+      assert.equal(await feedback.getAttribute("href"), "https://github.com/marco-svitol/wordle-team-it/issues");
+      assert.equal(await settings.getByText("Issue su GitHub").count(), 0);
+      const offsets = await settings.locator("summary, .help-feedback").evaluateAll(items =>
+        items.map(el => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft)));
+      assert.equal(offsets.length, 4);
+      assert.ok(offsets.every(x => x === offsets[0] && x >= 16));
+      if (process.env.CAPTURE_DIR) await page.screenshot({animations:"disabled",path:process.env.CAPTURE_DIR+"/settings"+width+".png"});
       await page.locator("#dark-theme").selectOption("false");
       assert.equal(await page.locator("body.nightmode").count(),0);
       await page.locator("#dark-theme").selectOption("system");

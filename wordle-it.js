@@ -952,11 +952,12 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   #statistics-feedback:not(:empty) { margin-top: 8px; }
 
   @media only screen and (min-device-width : 320px) and (max-device-width : 480px) {
+    .sections { --settings-gutter: 16px; }
     .setting, .setting-disclosure summary {
-      padding: 16px;
+      padding-inline: var(--settings-gutter);
     }
     .setting-content {
-      padding: 0 16px 16px;
+      padding-inline: var(--settings-gutter);
     }
   }
 
@@ -2021,13 +2022,13 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
   helpInformation.innerHTML = `
   <style>
   .help-information { padding-bottom: 16px; }
-  .help-information details, .help-feedback { border-top: 1px solid var(--color-tone-4); }
+  .help-information details + details, .help-feedback { border-top: 1px solid var(--color-tone-4); }
   .help-information summary { cursor: pointer; }
-  .help-information summary, .help-feedback { font-size: 16px; padding: 14px 0; }
+  .help-information summary, .help-feedback { font-size: 16px; padding: 14px var(--settings-gutter, 0); }
   .help-information .setting-content { padding-bottom: 16px; font-size: 14px; line-height: 1.5; }
   .help-information p { margin: 0 0 8px; }
   .help-information a { color: var(--color-tone-1); }
-  .help-feedback a { display: block; margin-top: 8px; }
+  .help-feedback { display: block; }
   .archive-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
   .archive-filter select {
     min-height: 44px;
@@ -2072,10 +2073,7 @@ this.wordle = this.wordle || {}, this.wordle.bundle = function(e) {
         <p>Tentativi da <a href="https://github.com/napolux/paroleitaliane" target="_blank" rel="noopener">paroleitaliane (napolux)</a> con integrazioni editoriali. <a href="LICENSE" target="_blank" rel="noopener">Licenze</a></p>
       </div>
     </details>
-    <div class="help-feedback">
-      <span>Feedback</span>
-      <a href="https://github.com/marco-svitol/wordle-team-it/issues" target="_blank" rel="noopener">Issue su GitHub</a>
-    </div>
+    <a class="help-feedback" href="https://github.com/marco-svitol/wordle-team-it/issues" target="_blank" rel="noopener">Feedback</a>
   </div>
   `;
 
